@@ -36,7 +36,7 @@ export interface Exploration {
  * so only the lowest-id unrescued astronaut of the current room may be rescued next.
  * `limit` prunes states costing more than it; safe only because every action cost is positive.
  */
-export function explore(map: LogicalMap, limit = Infinity): Exploration {
+export function explore(map: LogicalMap, limit = Infinity, from?: { readonly room: RoomId; readonly mask: number }): Exploration {
   assertValidMap(map);
   const V = map.rooms.length;
   const K = map.astronauts.length;
@@ -49,8 +49,12 @@ export function explore(map: LogicalMap, limit = Infinity): Exploration {
   let head = 0;
   let tail = 0;
 
-  dist[map.start] = 0; // mask 0
-  queue[tail++] = map.start;
+  // Default start: the map's start room, nobody rescued. `from` starts mid-run instead (its mask
+  // must be canonical, see canonicalMask, so the symmetry rule below stays exact).
+  const start = from ? from.mask * V + from.room : map.start;
+  if (from && canonicalMask(map, from.mask) !== from.mask) throw new Error('explore: `from.mask` must be canonical');
+  dist[start] = 0;
+  queue[tail++] = start;
 
   while (head < tail) {
     const idx = queue[head++]!;

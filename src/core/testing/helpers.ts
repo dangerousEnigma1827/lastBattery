@@ -70,7 +70,7 @@ export interface BruteBest {
  * Memoised on the full (room, rescued mask, battery) state, so it enumerates every reachable state.
  * Independent of the DP: no BFS ordering, no symmetry rule, no distance table.
  */
-export function bruteForceBest(map: LogicalMap): BruteBest | null {
+export function bruteForceBest(map: LogicalMap, from: RunState = initialState(map)): BruteBest | null {
   const seen = new Set<string>();
   let best: BruteBest | null = null;
   const actionsFor = (s: RunState): Action[] => {
@@ -92,7 +92,8 @@ export function bruteForceBest(map: LogicalMap): BruteBest | null {
       } else visit(r.state);
     }
   };
-  visit(initialState(map));
+  if (from.escaped) return { rescued: from.rescues, remaining: from.battery };
+  visit(from);
   return best;
 }
 

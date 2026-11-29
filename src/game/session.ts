@@ -22,6 +22,13 @@ export const RESCUE_LOCK = 0.35;
 
 export type SessionStatus = 'playing' | 'escaped' | 'stranded';
 
+/** A sampled point of the player's walk; `step` = actions taken so far when it was recorded. */
+export interface TrailPoint { readonly x: number; readonly y: number; readonly step: number }
+/** Trail samples are at least this far apart (world units; a quarter of a cell). */
+export const TRAIL_SPACING = 4;
+/** Cap on stored samples (about an hour of non-stop walking). */
+const MAX_TRAIL = 60_000;
+
 export type Prompt =
   | { readonly kind: 'rescue'; readonly astronaut: AstronautId; readonly affordable: boolean }
   | { readonly kind: 'pod' }
@@ -58,6 +65,11 @@ export class GameSession {
   lock = 0;
   /** Every accepted rules action, in order (replayable through core/rules.replay). */
   readonly actions: Action[] = [];
+  /**
+   * Where the player walked, for the debrief replay (visual only, never read by the rules):
+   * points at least TRAIL_SPACING apart, each tagged with how many actions had been taken.
+   */
+  readonly trail: TrailPoint[] = [];
   /** Total simulated time (s). */
   time = 0;
   private readonly doorRoom: Int16Array;
@@ -68,6 +80,7 @@ export class GameSession {
     this.tracker = createTracker(map.logical);
     this.pos = { ...map.geometry.spawn };
     this.prevPos = this.pos;
+    this.trail.push({ x: this.pos.x, y: this.pos.y, step: 0 });
     const g = map.geometry;
     this.doorRoom = new Int16Array(g.width * g.height).fill(-1);
     for (const d of g.doors) for (const [x, y] of d.cells) this.doorRoom[y * g.width + x] = d.room;
@@ -173,6 +186,8 @@ export class GameSession {
       }
     }
 
+    this.recordTrail();
+
     if (this.status === 'playing' && !this.podLost && isStranded(this.map.logical, this.run)) {
       this.podLost = true; // a warning only: the run goes on until the battery is spent
       events.push({ kind: 'podLost' });
@@ -182,6 +197,15 @@ export class GameSession {
       events.push({ kind: 'stranded', room: this.tracker.lastRoom, battery: this.run.battery });
     }
     return events;
+  }
+
+  private recordTrail(): void {
+    const last = this.trail[this.trail.length - 1]!;
+    const step = this.actions.length;
+    if (this.trail.length >= MAX_TRAIL) return;
+    if (step !== last.step || Math.hypot(this.pos.x - last.x, this.pos.y - last.y) >= TRAIL_SPACING) {
+      this.trail.push({ x: this.pos.x, y: this.pos.y, step });
+    }
   }
 
   /** Sanity check used by tests: the player never overlaps anything solid. */
