@@ -146,33 +146,37 @@ export function debrief(map: LogicalMap, solution: OptimalSolution, playerAction
   return { you, best, stars, optimal, costly, podLostAt, rooms, statesCompared: solution.statesReached };
 }
 
+/** A plain-language finding; `step` links it to a moment in the replay (null = the whole run). */
+export interface Insight { readonly text: string; readonly step: number | null; readonly kind: 'summary' | 'costly' | 'rooms' | 'revisits' | 'dp' }
+
 /** Plain-language findings, each built only from the debrief's numbers. */
-export function insights(d: Debrief, name: (room: RoomId) => string): string[] {
-  const out: string[] = [];
+export function insights(d: Debrief, name: (room: RoomId) => string): Insight[] {
+  const out: Insight[] = [];
+  const say = (text: string, kind: Insight['kind'], step: number | null = null) => out.push({ text, step, kind });
   const crew = (n: number) => `${n} ${n === 1 ? 'astronaut' : 'astronauts'}`;
   const you = d.you, best = d.best;
-  if (d.optimal) out.push(`You matched the best possible result: ${crew(you.rescued)} rescued with ${you.remaining} battery left.`);
-  else if (you.escaped) out.push(`You escaped with ${crew(you.rescued)}; the best possible on this map is ${crew(best.rescued)} with ${best.remaining} battery left.`);
-  else out.push(`You rescued ${crew(you.rescued)} but didn't reach the escape pod; the best possible on this map is ${crew(best.rescued)}.`);
+  if (d.optimal) say(`You matched the best possible result: ${crew(you.rescued)} rescued with ${you.remaining} battery left.`, 'summary');
+  else if (you.escaped) say(`You escaped with ${crew(you.rescued)}; the best possible on this map is ${crew(best.rescued)} with ${best.remaining} battery left.`, 'summary');
+  else say(`You rescued ${crew(you.rescued)} but didn't reach the escape pod; the best possible on this map is ${crew(best.rescued)}.`, 'summary');
 
   // The decisions that lowered what was still achievable (exact, from the DP at each step).
   for (const c of d.costly.slice(0, 3)) {
     const what = c.action.kind === 'enter' ? `Entering ${name(c.room)}` : c.action.kind === 'rescue' ? `Rescuing in ${name(c.room)}` : 'Launching';
-    if (c.after === null) out.push(`${what} (step ${c.index}) put the escape pod out of reach.`);
-    else if (c.action.kind === 'activatePod') { const n = c.before - c.after; out.push(`You launched while ${n} more ${n === 1 ? 'astronaut' : 'astronauts'} could still have been saved.`); }
-    else out.push(`${what} (step ${c.index}) lowered the best you could still reach from ${c.before} to ${c.after} rescued.`);
+    if (c.after === null) say(`${what} (step ${c.index}) put the escape pod out of reach.`, 'costly', c.index);
+    else if (c.action.kind === 'activatePod') { const n = c.before - c.after; say(`You launched while ${n} more ${n === 1 ? 'astronaut' : 'astronauts'} could still have been saved.`, 'costly', c.index); }
+    else say(`${what} (step ${c.index}) lowered the best you could still reach from ${c.before} to ${c.after} rescued.`, 'costly', c.index);
   }
-  if (d.costly.length > 3) out.push(`${d.costly.length - 3} more ${d.costly.length - 3 === 1 ? 'decision' : 'decisions'} lowered it further.`);
+  if (d.costly.length > 3) say(`${d.costly.length - 3} more ${d.costly.length - 3 === 1 ? 'decision' : 'decisions'} lowered it further.`, 'costly', d.costly[3]!.index);
 
   // Where the two routes spent their rescues.
   const skipped = d.rooms.filter((r) => r.best > r.you).sort((a, b) => b.best - b.you - (a.best - a.you));
   if (!d.optimal && skipped.length) {
     const r = skipped[0]!;
-    out.push(`The best route rescued ${r.best} in ${name(r.room)}${r.you ? `, you rescued ${r.you}` : ', where you rescued nobody'}.`);
+    say(`The best route rescued ${r.best} in ${name(r.room)}${r.you ? `, you rescued ${r.you}` : ', where you rescued nobody'}.`, 'rooms');
   }
   if (you.revisits > best.revisits) {
-    out.push(`You re-entered rooms ${you.revisits} ${you.revisits === 1 ? 'time' : 'times'} (the best route: ${best.revisits}); each re-entry costs 1.`);
+    say(`You re-entered rooms ${you.revisits} ${you.revisits === 1 ? 'time' : 'times'} (the best route: ${best.revisits}); each re-entry costs 1.`, 'revisits');
   }
-  out.push(`To find the best route, the ship's computer compared ${d.statesCompared.toLocaleString('en-US')} possible situations (room and rescues so far).`);
+  say(`To find the best route, the ship's computer compared ${d.statesCompared.toLocaleString('en-US')} possible situations (room and rescues so far).`, 'dp');
   return out;
 }

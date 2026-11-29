@@ -5,7 +5,7 @@ const go = (s: AppState, ...actions: AppAction[]) => actions.reduce(appReducer, 
 const NEW: AppAction = { type: 'NEW_GAME', seed: 42n, difficulty: 'hard' };
 
 const ALL_ACTIONS: AppAction[] = [
-  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'OPEN_MAP' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
+  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'OPEN_MAP' }, { type: 'OPEN_DEBRIEF' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
   { type: 'REQUEST', action: 'restart' }, { type: 'REQUEST', action: 'mainMenu' }, { type: 'CONFIRM' }, { type: 'CANCEL' },
   { type: 'RESTART' }, { type: 'MAIN_MENU' }, { type: 'RUN_ENDED', outcome: 'escaped' }, { type: 'RUN_ENDED', outcome: 'stranded' },
 ];
@@ -37,6 +37,19 @@ describe('app state machine', () => {
     expect(go(fromPause, { type: 'BACK' }).screen.name).toBe('paused');
     // Nothing else leaks out of the map screen (no restart, no run end while it's open).
     for (const a of [{ type: 'RUN_ENDED', outcome: 'escaped' }, { type: 'RESTART' }, { type: 'PAUSE' }] as AppAction[]) expect(go(m, a)).toBe(m);
+  });
+
+  it('the debrief opens from either result screen, returns to it, and offers retry, new map and menu', () => {
+    for (const [outcome, screen] of [['escaped', 'victory'], ['stranded', 'gameover']] as const) {
+      const end = go(initialAppState, NEW, { type: 'RUN_ENDED', outcome });
+      const d = go(end, { type: 'OPEN_DEBRIEF' });
+      expect(d.screen).toEqual({ name: 'debrief', back: screen });
+      expect(simulationRuns(d)).toBe(false);
+      expect(go(d, { type: 'BACK' })).toEqual(end);
+      expect(go(d, { type: 'RESTART' }).run).toEqual({ seed: 42n, difficulty: 'hard', attempt: 1 });
+      expect(go(d, { type: 'MAIN_MENU' })).toEqual(initialAppState);
+      expect(go(d, { ...NEW, seed: 7n }).run!.seed).toBe(7n);
+    }
   });
 
   it('pause stops the simulation; resume restarts it with the same run', () => {
@@ -93,6 +106,7 @@ describe('app state machine', () => {
       go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'escaped' }),
       go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'stranded' }),
       go(initialAppState, NEW, { type: 'OPEN_MAP' }),
+      go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'stranded' }, { type: 'OPEN_DEBRIEF' }),
     ];
     const allowed: Record<string, string[]> = {
       menu: ['NEW_GAME', 'OPEN_INSTRUCTIONS'],
@@ -101,8 +115,9 @@ describe('app state machine', () => {
       paused: ['RESUME', 'REQUEST', 'OPEN_INSTRUCTIONS', 'OPEN_MAP'],
       map: ['BACK'],
       confirm: ['CANCEL', 'CONFIRM'],
-      victory: ['RESTART', 'NEW_GAME', 'MAIN_MENU'],
-      gameover: ['RESTART', 'NEW_GAME', 'MAIN_MENU'],
+      victory: ['RESTART', 'NEW_GAME', 'MAIN_MENU', 'OPEN_DEBRIEF'],
+      gameover: ['RESTART', 'NEW_GAME', 'MAIN_MENU', 'OPEN_DEBRIEF'],
+      debrief: ['BACK', 'RESTART', 'NEW_GAME', 'MAIN_MENU'],
     };
     for (const s of states) {
       for (const a of ALL_ACTIONS) {

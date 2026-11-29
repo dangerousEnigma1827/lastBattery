@@ -345,7 +345,7 @@ function EndArt({ won }: { won: boolean }) {
   );
 }
 
-export function EndScreen(props: { outcome: 'victory' | 'gameover'; stats: EndStats; onRestart(): void; onNewGame(): void; onMainMenu(): void }) {
+export function EndScreen(props: { outcome: 'victory' | 'gameover'; stats: EndStats; onRestart(): void; onNewGame(): void; onMainMenu(): void; onDebrief?(): void }) {
   const ref = useModal<HTMLDivElement>();
   const { hud: h, bestRescued, bestRemaining } = props.stats;
   const won = props.outcome === 'victory';
@@ -374,8 +374,14 @@ export function EndScreen(props: { outcome: 'victory' | 'gameover'; stats: EndSt
               : `Best possible on this map: ${bestRescued} rescued with ${bestRemaining} battery left.`}
           </p>
         </div>
+        {props.onDebrief && (
+          <button className="debrief-cta" data-autofocus onClick={props.onDebrief}>
+            <span className="cta-title"><Icon name="bolt" />Debrief</span>
+            <span className="cta-text">Replay your route against the best one and see which decisions cost you.</span>
+          </button>
+        )}
         <div className="end-actions">
-          <Btn kind="primary" data-autofocus onClick={props.onRestart}>Retry this map</Btn>
+          <Btn kind="primary" data-autofocus={!props.onDebrief || undefined} onClick={props.onRestart}>Retry this map</Btn>
           <Btn onClick={props.onNewGame}>New map</Btn>
           <Btn onClick={props.onMainMenu}>Main menu</Btn>
         </div>

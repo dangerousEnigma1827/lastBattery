@@ -113,7 +113,7 @@ describe('insights: every sentence comes from the numbers', () => {
 
   it('the optimum: 3 rescued, 0 left (2 entries + 3 rescues)', () => {
     expect([sol.rescued, sol.remaining]).toEqual([3, 0]);
-    const t = insights(debrief(m, sol, sol.actions), name);
+    const t = insights(debrief(m, sol, sol.actions), name).map((i) => i.text);
     expect(t[0]).toBe('You matched the best possible result: 3 astronauts rescued with 0 battery left.');
     expect(t[t.length - 1]).toMatch(/compared \d+ possible situations/);
   });
@@ -123,7 +123,8 @@ describe('insights: every sentence comes from the numbers', () => {
     const d = debrief(m, sol, run);
     expect(d.stars).toBe(2);
     expect(d.costly.map((c) => [c.index, c.before, c.after])).toEqual([[1, 3, 2]]);
-    const t = insights(d, name);
+    const t = insights(d, name).map((i) => i.text);
+    expect(insights(d, name)[1]!.step).toBe(1); // the costly insight links to its step
     expect(t[0]).toBe('You escaped with 2 astronauts; the best possible on this map is 3 astronauts with 0 battery left.');
     expect(t[1]).toBe('Entering Medbay (step 1) lowered the best you could still reach from 3 to 2 rescued.');
     expect(t[2]).toBe('The best route rescued 1 in Cryo Bay, where you rescued nobody.');
@@ -131,7 +132,7 @@ describe('insights: every sentence comes from the numbers', () => {
 
   it('launching early and losing the pod are reported as such', () => {
     const early: Action[] = [{ kind: 'enter', to: 1 }, { kind: 'enter', to: 2 }, { kind: 'activatePod' }];
-    const te = insights(debrief(m, sol, early), name);
+    const te = insights(debrief(m, sol, early), name).map((i) => i.text);
     expect(te).toContain('Entering Medbay (step 1) lowered the best you could still reach from 3 to 2 rescued.');
     // Entering the pod room first leaves battery for only one more round trip: two separate drops.
     expect(te).toContain('Entering Escape Pod (step 2) lowered the best you could still reach from 2 to 1 rescued.');
@@ -140,7 +141,7 @@ describe('insights: every sentence comes from the numbers', () => {
     const lost: Action[] = [{ kind: 'rescue', astronaut: 2 }, { kind: 'enter', to: 1 }, { kind: 'enter', to: 0 }, { kind: 'enter', to: 1 }, { kind: 'enter', to: 0 }];
     const dl = debrief(m, sol, lost);
     expect(dl.podLostAt).toBe(5);
-    const tl = insights(dl, name);
+    const tl = insights(dl, name).map((i) => i.text);
     expect(tl).toContain('Entering Cryo Bay (step 5) put the escape pod out of reach.');
     expect(tl[0]).toBe("You rescued 1 astronaut but didn't reach the escape pod; the best possible on this map is 3 astronauts.");
   });

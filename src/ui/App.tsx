@@ -9,6 +9,7 @@ import { Hud } from './Hud';
 import { ConfirmDialog, EndScreen, Instructions, MainMenu, PauseMenu } from './screens';
 import { Airlock, ShipBackdrop } from './art';
 import { ShipMap } from './ShipMap';
+import { Debrief } from './Debrief';
 
 const noSub = () => () => {};
 const noSnap = () => null;
@@ -93,6 +94,16 @@ export function App() {
         <EndScreen
           outcome={scr.name}
           stats={{ hud, bestRescued: session.map.solution.rescued, bestRemaining: session.map.solution.remaining }}
+          onRestart={() => dispatch({ type: 'RESTART' })}
+          onNewGame={() => newGame(newSeed(), state.run!.difficulty)}
+          onMainMenu={() => dispatch({ type: 'MAIN_MENU' })}
+          onDebrief={state.run?.prototype ? undefined : () => dispatch({ type: 'OPEN_DEBRIEF' })}
+        />
+      )}
+      {scr.name === 'debrief' && session && (
+        <Debrief
+          session={session}
+          onBack={() => dispatch({ type: 'BACK' })}
           onRestart={() => dispatch({ type: 'RESTART' })}
           onNewGame={() => newGame(newSeed(), state.run!.difficulty)}
           onMainMenu={() => dispatch({ type: 'MAIN_MENU' })}
