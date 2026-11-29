@@ -15,7 +15,8 @@ export class InputState {
   /** Held direction keys, oldest first (key codes, so WASD and arrows are independent). */
   private held: string[] = [];
   private interactQueued = false;
-  readonly pressed = new Set<string>();
+  /** Single-press keys not yet consumed, counted so two presses in one frame are both kept. */
+  private readonly pressed = new Map<string, number>();
 
   keyDown(code: string, repeat = false): void {
     if (KEY_DIRS[code]) {
@@ -23,7 +24,7 @@ export class InputState {
     } else if (INTERACT_KEYS.includes(code) && !repeat) {
       this.interactQueued = true;
     } else if (!repeat) {
-      this.pressed.add(code);
+      this.pressed.set(code, (this.pressed.get(code) ?? 0) + 1);
     }
   }
 
@@ -50,9 +51,12 @@ export class InputState {
     return v;
   }
 
-  /** Other single-press keys (R, N, G...), consumed when read. */
+  /** Other single-press keys (R, N, G...): consumes one press, true if there was one. */
   takePressed(code: string): boolean {
-    return this.pressed.delete(code);
+    const n = this.pressed.get(code) ?? 0;
+    if (n <= 1) this.pressed.delete(code);
+    else this.pressed.set(code, n - 1);
+    return n > 0;
   }
 }
 

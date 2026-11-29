@@ -61,4 +61,14 @@ describe('InputState (strict 4-way)', () => {
     expect(s.takePressed('KeyR')).toBe(true);
     expect(s.takePressed('KeyR')).toBe(false);
   });
+
+  it('two presses before they are read are both kept (fast double-tap)', () => {
+    const s = new InputState();
+    s.keyDown('KeyN');
+    s.keyUp('KeyN');
+    s.keyDown('KeyN');
+    expect(s.takePressed('KeyN')).toBe(true);
+    expect(s.takePressed('KeyN')).toBe(true);
+    expect(s.takePressed('KeyN')).toBe(false);
+  });
 });
