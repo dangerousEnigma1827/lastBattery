@@ -9,6 +9,7 @@ export const WALL = 1;
 export const FLOOR = 2; // room floor
 export const CORRIDOR = 3; // free traversal space
 export const DOOR = 4; // doorway; counts as corridor (free)
+export const OBSTACLE = 5; // furniture/machinery on room floor: solid, still labelled with its room
 
 export type Side = 'N' | 'S' | 'E' | 'W';
 
@@ -36,6 +37,14 @@ export interface Corridor {
   readonly vertical: boolean;
 }
 
+export interface Prop {
+  readonly id: number;
+  readonly room: RoomId;
+  /** Footprint in grid cells (solid). */
+  readonly rect: Rect;
+  readonly kind: string;
+}
+
 export interface Point {
   readonly x: number;
   readonly y: number;
@@ -46,12 +55,14 @@ export interface WorldGeometry {
   readonly height: number;
   /** Cell kind per cell (row-major, index = y * width + x). */
   readonly cells: Uint8Array;
-  /** Room id for room-floor cells, -1 everywhere else (corridors, doors, walls, void). */
+  /** Room id for room cells (floor and obstacles), -1 everywhere else (corridors, doors, walls, void). */
   readonly roomOf: Int16Array;
   /** Interior floor rectangle per room, indexed by room id. */
   readonly rooms: readonly Rect[];
   readonly doors: readonly Door[];
   readonly corridors: readonly Corridor[];
+  /** Solid furniture/machinery inside rooms. */
+  readonly props: readonly Prop[];
   /** Positions in world units (CELL per cell), indexed by astronaut id. */
   readonly astronauts: readonly Point[];
   /** Player spawn (world units), in the start room. */
@@ -122,7 +133,7 @@ export function corridorComponents(g: Pick<WorldGeometry, 'width' | 'height' | '
             comp[j] = id;
             stack.push(j);
           }
-        } else if (cells[i] === DOOR && cells[j] === FLOOR) {
+        } else if (cells[i] === DOOR && roomOf[j]! >= 0) {
           rooms.add(roomOf[j]!);
         }
       }

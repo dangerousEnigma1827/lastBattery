@@ -3,7 +3,7 @@
 import { edgesEqual } from './util';
 import type { LogicalMap } from '../core/types';
 import {
-  cellOf, corridorComponents, deriveEdges, DOOR, FLOOR, floodWalkable, isWalkable, VOID,
+  cellOf, corridorComponents, deriveEdges, DOOR, FLOOR, floodWalkable, isWalkable, OBSTACLE, VOID,
   type WorldGeometry,
 } from './geometry';
 
@@ -16,19 +16,20 @@ export function geometryProblems(
   if (g.rooms.length !== logical.rooms.length) p.push('room count differs between geometry and logical map');
   const at = (x: number, y: number) => cells[y * width + x]!;
 
-  // Room floors: exactly the rectangles, labelled with their room id.
+  // Room floors: exactly the rectangles (floor or obstacles), labelled with their room id.
   let labelled = 0;
+  const isRoomCell = (k: number) => k === FLOOR || k === OBSTACLE;
   g.rooms.forEach((r, id) => {
     for (let y = r.y; y < r.y + r.h; y++) {
       for (let x = r.x; x < r.x + r.w; x++) {
-        if (at(x, y) !== FLOOR || roomOf[y * width + x] !== id) p.push(`room ${id} floor broken at (${x}, ${y})`);
+        if (!isRoomCell(at(x, y)) || roomOf[y * width + x] !== id) p.push(`room ${id} floor broken at (${x}, ${y})`);
         else labelled++;
       }
     }
   });
   let floorCells = 0;
   for (let i = 0; i < cells.length; i++) {
-    if (cells[i] === FLOOR) floorCells++;
+    if (isRoomCell(cells[i]!)) floorCells++;
     else if (roomOf[i] !== -1) p.push(`non-floor cell ${i} has a room label`);
   }
   if (floorCells !== labelled) p.push('floor cells exist outside room rectangles (rooms overlap or leak)');
@@ -62,6 +63,7 @@ export function geometryProblems(
   }
   const [px, py] = cellOf(g.podConsole);
   if (roomOf[py * width + px] !== logical.pod) p.push('pod console is not in the pod room');
+  else if (!reach[py * width + px]) p.push('pod console is blocked');
 
   // Astronauts: on their own room's floor, reachable, not stacked.
   if (g.astronauts.length !== logical.astronauts.length) p.push('astronaut count differs');
@@ -76,6 +78,18 @@ export function geometryProblems(
       if (Math.max(Math.abs(qx - cx), Math.abs(qy - cy)) < 2) p.push(`astronauts ${id} and ${j} too close`);
     });
   });
+
+  // Props: solid, inside their room, never on a door's inner cell.
+  for (const pr of g.props) {
+    const room = g.rooms[pr.room]!;
+    const inside = pr.rect.x >= room.x && pr.rect.y >= room.y && pr.rect.x + pr.rect.w <= room.x + room.w && pr.rect.y + pr.rect.h <= room.y + room.h;
+    if (!inside) p.push(`prop ${pr.id} leaves room ${pr.room}`);
+    for (let y = pr.rect.y; y < pr.rect.y + pr.rect.h; y++) for (let x = pr.rect.x; x < pr.rect.x + pr.rect.w; x++) {
+      if (at(x, y) !== OBSTACLE) p.push(`prop ${pr.id} cell (${x}, ${y}) is not solid`);
+    }
+  }
+  const propCells = g.props.reduce((n, pr) => n + pr.rect.w * pr.rect.h, 0);
+  if (propCells !== cells.filter((k) => k === OBSTACLE).length) p.push('obstacle cells without a prop (or overlapping props)');
 
   // Corridors: the grid's actual corridor stretches match the layout's bookkeeping and the logical edges.
   const comps = corridorComponents(g).map((c) => c.rooms);

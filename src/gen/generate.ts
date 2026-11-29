@@ -8,14 +8,15 @@ import type { LogicalMap, Room, RoomId } from '../core/types';
 import { adjacency, bfsDistances } from '../core/graph';
 import { distributeAstronauts } from './astronauts';
 import { DIFFICULTIES, POD_DISTANCE, MIN_SLACK, PRESETS, type Difficulty } from './difficulty';
-import { cellOf, deriveEdges, type Point, type WorldGeometry } from './geometry';
+import { cellOf, deriveEdges, type Point, type Prop, type WorldGeometry } from './geometry';
+import { paintProps, placeRoomProps } from './interiors';
 import { generateLayout } from './layout';
 import { placeAstronauts, podConsolePoint, roomCapacity, spawnPoint } from './placement';
 import { hardConstraintProblems, qualityScore, type ScoreBreakdown } from './quality';
 import { geometryProblems } from './validate';
 import { digest } from './util';
 
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2; // 2: room props (obstacles)
 export const MAX_ATTEMPTS = 40;
 /** Extra attempts allowed only to find any map passing the hard constraints. */
 export const MAX_FALLBACK_ATTEMPTS = 200;
@@ -56,6 +57,7 @@ export function generateAttempt(masterSeed: bigint, difficulty: Difficulty, atte
   const layoutRng = new Rng(deriveSeed(seed, 'layout'));
   const astroRng = new Rng(deriveSeed(seed, 'astronauts'));
   const batteryRng = new Rng(deriveSeed(seed, 'battery'));
+  const propRng = new Rng(deriveSeed(seed, 'props'));
 
   const targetRooms = layoutRng.int(preset.rooms[0], preset.rooms[1]);
   const layout = generateLayout(layoutRng, {
@@ -139,9 +141,19 @@ export function generateAttempt(masterSeed: bigint, difficulty: Difficulty, atte
   battery = Math.max(battery, d + MIN_SLACK);
 
   const logical = freezeMap({ ...draft, battery });
+  // Furniture/machinery, kept clear of doors, astronauts, the spawn and the pod console.
+  const props: Prop[] = [];
+  layout.rooms.forEach((rect, room) => {
+    const keepClear = positions.filter((_, i) => astronautRooms[i] === room);
+    if (room === 0) keepClear.push(spawn);
+    if (room === pod) keepClear.push(podConsole);
+    props.push(...placeRoomProps(propRng, { room, type: rooms[room]!.type, rect, doors: layout.doors, keepClear }, props.length));
+  });
+  paintProps(layout.cells, layout.width, props);
+
   const geometry: WorldGeometry = {
     width: layout.width, height: layout.height, cells: layout.cells, roomOf: layout.roomOf,
-    rooms: layout.rooms, doors: layout.doors, corridors: layout.corridors,
+    rooms: layout.rooms, doors: layout.doors, corridors: layout.corridors, props,
     astronauts: positions, spawn, podConsole,
   };
   const geo = geometryProblems(logical, geometry, layout.componentRooms, preset.maxRoomsPerCorridor);
@@ -199,7 +211,7 @@ export function generateMap(masterSeed: bigint, difficulty: Difficulty, stats?: 
 /** Stable digest of everything a player could see or the solver uses. */
 export function mapDigest(m: Pick<GeneratedMap, 'logical' | 'geometry'>): string {
   const g = m.geometry;
-  return digest([JSON.stringify(m.logical), g.cells, g.roomOf, JSON.stringify([g.astronauts, g.spawn, g.podConsole, g.doors])]);
+  return digest([JSON.stringify(m.logical), g.cells, g.roomOf, JSON.stringify([g.astronauts, g.spawn, g.podConsole, g.doors, g.props])]);
 }
 
 /** Fresh random seed for New Game (the only non-deterministic step). */

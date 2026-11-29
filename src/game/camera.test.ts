@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { clampCenter, DEADZONE, followCamera, snapCamera, type Camera } from './camera';
+
+describe('camera', () => {
+  it('clamps the view inside the world', () => {
+    expect(clampCenter({ x: 0, y: 0 }, 200, 100, 1000, 800)).toEqual({ x: 100, y: 50 });
+    expect(clampCenter({ x: 999, y: 799 }, 200, 100, 1000, 800)).toEqual({ x: 900, y: 750 });
+    expect(clampCenter({ x: 500, y: 400 }, 200, 100, 1000, 800)).toEqual({ x: 500, y: 400 });
+  });
+
+  it('centres on an axis where the ship is smaller than the view', () => {
+    expect(clampCenter({ x: 10, y: 10 }, 2000, 100, 1000, 800)).toEqual({ x: 500, y: 50 });
+  });
+
+  it('does not move while the target stays inside the deadzone', () => {
+    const cam: Camera = { x: 500, y: 400 };
+    followCamera(cam, { x: 500 + DEADZONE.x - 1, y: 400 - DEADZONE.y + 1 }, 1 / 60, 200, 100, 1000, 800);
+    expect(cam).toEqual({ x: 500, y: 400 });
+  });
+
+  it('follow is frame-rate independent (30 vs 144 fps lag within 5%)', () => {
+    const lag = (fps: number) => {
+      const cam: Camera = { x: 300, y: 400 };
+      let tx = 300;
+      const dt = 1 / fps;
+      for (let t = 0; t < 2; t += dt) {
+        tx += 80 * dt;
+        followCamera(cam, { x: tx, y: 400 }, dt, 200, 100, 5000, 800);
+      }
+      return tx - cam.x;
+    };
+    expect(Math.abs(lag(30) - lag(144)) / lag(144)).toBeLessThan(0.05);
+  });
+
+  it('snaps on start/restart', () => {
+    const cam: Camera = { x: 0, y: 0 };
+    snapCamera(cam, { x: 600, y: 300 }, 200, 100, 1000, 800);
+    expect(cam).toEqual({ x: 600, y: 300 });
+  });
+});
