@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampCenter, DEADZONE, followCamera, snapCamera, type Camera } from './camera';
+import { clampCenter, DEADZONE, followCamera, frameTarget, snapCamera, type Camera } from './camera';
 
 describe('camera', () => {
   it('clamps the view inside the world', () => {
@@ -41,5 +41,21 @@ describe('camera', () => {
     const cam: Camera = { x: 0, y: 0 };
     snapCamera(cam, { x: 600, y: 300 }, 200, 100, 1000, 800);
     expect(cam).toEqual({ x: 600, y: 300 });
+  });
+});
+
+describe('frameTarget (room-aware framing)', () => {
+  const room = { x0: 0, y0: 0, x1: 200, y1: 160 };
+  it('centres a room that fits the usable view, wherever the player stands in it', () => {
+    expect(frameTarget({ x: 20, y: 150 }, room, 300, 200)).toEqual({ x: 100, y: 80 });
+    expect(frameTarget({ x: 190, y: 5 }, room, 300, 200)).toEqual({ x: 100, y: 80 });
+  });
+  it('follows inside a room larger than the view, without scrolling past its walls', () => {
+    expect(frameTarget({ x: 5, y: 5 }, room, 100, 80)).toEqual({ x: 50, y: 40 }); // back wall stays fully in view
+    expect(frameTarget({ x: 120, y: 90 }, room, 100, 80)).toEqual({ x: 120, y: 90 });
+    expect(frameTarget({ x: 199, y: 159 }, room, 100, 80)).toEqual({ x: 150, y: 120 });
+  });
+  it('follows the player in corridors', () => {
+    expect(frameTarget({ x: 7, y: 9 }, null, 100, 80)).toEqual({ x: 7, y: 9 });
   });
 });

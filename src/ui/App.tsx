@@ -25,7 +25,7 @@ export function App() {
       onPauseRequest: () => dispatch({ type: 'PAUSE' }),
       onRestartRequest: () => dispatch({ type: 'REQUEST', action: 'restart' }),
     });
-    if (new URLSearchParams(location.search).get('renderer') === 'illustrated') c.renderer = 'illustrated';
+    if (new URLSearchParams(location.search).get('renderer') === 'greybox') c.renderer = 'greybox'; // debug view
     setController(c);
     if (import.meta.env.DEV) (window as unknown as { __lastBattery: unknown }).__lastBattery = { controller: c, get state() { return stateRef.current; } };
     return () => c.destroy();

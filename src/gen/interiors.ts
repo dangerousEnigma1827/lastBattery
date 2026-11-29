@@ -1,25 +1,123 @@
-// Room furniture/machinery (solid obstacles). Walkways between every door, astronaut, the spawn
-// and the pod console are reserved first, so props can never cut a room off or block a rescue.
+// Room furnishing by recipe (not random scattering). Each room type has an ordered program of
+// placements in architectural zones: a rhythm along the back wall, a landmark island, side-wall runs,
+// the front wall and corners. The seeded RNG varies counts, variants, alignment and mirroring, so
+// rooms differ between maps but always read as their type. Doorway approaches and the space around
+// astronauts, the spawn and the pod console stay clear, and every placement must keep the room's
+// free floor connected, so nothing can block movement.
 
 import type { Rng } from '../core/rng';
 import { cellOf, OBSTACLE, type Door, type Point, type Prop, type Rect } from './geometry';
 
-/** Prop kinds per room type (greybox labels now, art later). */
-export const PROP_KINDS: Readonly<Record<string, readonly string[]>> = {
-  cryoBay: ['cryoPod', 'locker', 'monitor'],
-  escapePod: ['seatRow', 'locker', 'fuelCell'],
-  medbay: ['medBed', 'scanner', 'cabinet'],
-  engine: ['turbine', 'pipeBank', 'toolRack'],
-  reactor: ['coolantTank', 'pipeBank', 'controlPanel'],
-  control: ['console', 'chartTable', 'serverRack'],
-  comms: ['antennaRack', 'terminal', 'serverRack'],
-  lab: ['workbench', 'specimenTank', 'cabinet'],
-  storage: ['crates', 'shelf', 'barrels'],
-  cargo: ['crates', 'container', 'barrels'],
-  crewQuarters: ['bunk', 'locker', 'table'],
+type Zone = 'back' | 'backCenter' | 'backEnd' | 'west' | 'east' | 'front' | 'center' | 'corner';
+
+interface Piece { readonly kind: string; readonly w: number; readonly h: number }
+
+interface Placement {
+  readonly zone: Zone;
+  /** Pieces placed in order, cycling (e.g. bed, nightstand, bed, nightstand...). */
+  readonly seq: readonly Piece[];
+  /** Alternative sequences; one is chosen per room. */
+  readonly alt?: readonly (readonly Piece[])[];
+  readonly count: readonly [number, number];
+  /** Empty cells kept between consecutive pieces of this placement. */
+  readonly gap?: number;
+  /** Percent chance this placement is used at all. */
+  readonly chance?: number;
+  /** Zone to try when nothing fits in the main zone (e.g. a landmark that doesn't fit the centre goes to the back wall). */
+  readonly fallback?: Zone;
+}
+
+const P = (kind: string, w: number, h: number): Piece => ({ kind, w, h });
+
+/** Furnishing programs per room type (sizes in cells; 1 cell = 1 m, docs/world-scale.md). */
+export const RECIPES: Readonly<Record<string, readonly Placement[]>> = {
+  medbay: [
+    { zone: 'backEnd', seq: [P('scanner', 3, 2)], count: [1, 1], chance: 85 },
+    { zone: 'back', seq: [P('medBed', 1, 2), P('nightstand', 1, 1)], alt: [[P('medBed', 1, 2), P('ivStand', 1, 1)]], count: [3, 7] , fallback: 'front' },
+    { zone: 'west', seq: [P('cabinet', 1, 1), P('cabinet', 1, 1), P('sink', 1, 1)], count: [2, 3] },
+    { zone: 'east', seq: [P('terminal', 2, 2)], count: [1, 1], chance: 80 },
+    { zone: 'corner', seq: [P('plant', 1, 1)], count: [1, 2] },
+  ],
+  engine: [
+    { zone: 'center', seq: [P('engineCore', 3, 3)], alt: [[P('engineCore', 2, 2)]], count: [1, 1], fallback: 'backCenter' },
+    { zone: 'back', seq: [P('pipeBank', 1, 1), P('generator', 2, 2), P('pipeBank', 1, 1)], count: [2, 5] },
+    { zone: 'west', seq: [P('workbench', 2, 1), P('barrels', 1, 1)], count: [1, 3], gap: 1 },
+    { zone: 'east', seq: [P('controlPanel', 1, 1), P('barrels', 1, 1)], count: [1, 3] },
+    { zone: 'corner', seq: [P('barrels', 1, 1)], count: [1, 2] },
+    { zone: 'front', seq: [P('controlPanel', 1, 1), P('barrels', 1, 1)], count: [1, 3], chance: 60 },
+  ],
+  reactor: [
+    { zone: 'center', seq: [P('reactorCore', 2, 2)], alt: [[P('reactorCore', 3, 3)]], count: [1, 1], fallback: 'backCenter' },
+    { zone: 'back', seq: [P('coolantTank', 1, 1), P('pipeBank', 1, 1)], count: [2, 6] },
+    { zone: 'east', seq: [P('controlPanel', 1, 1)], count: [1, 2], gap: 1 },
+    { zone: 'west', seq: [P('coolantTank', 1, 1)], count: [1, 2], gap: 1 },
+    { zone: 'corner', seq: [P('barrels', 1, 1)], count: [1, 2] },
+    { zone: 'front', seq: [P('coolantTank', 1, 1), P('barrels', 1, 1)], count: [1, 3], chance: 70 },
+  ],
+  control: [
+    { zone: 'backCenter', seq: [P('consoleBank', 3, 2)], alt: [[P('consoleBank', 4, 2)], [P('consoleBank', 2, 2)]], count: [1, 2], gap: 1, fallback: 'front' },
+    { zone: 'center', seq: [P('navTable', 2, 2)], count: [1, 1], chance: 90 },
+    { zone: 'east', seq: [P('serverRack', 1, 1)], count: [1, 3] },
+    { zone: 'west', seq: [P('locker', 1, 1), P('cabinet', 1, 1)], count: [1, 2] },
+    { zone: 'corner', seq: [P('plant', 1, 1)], count: [1, 2] },
+  ],
+  crewQuarters: [
+    { zone: 'back', seq: [P('bunk', 1, 2), P('locker', 1, 1)], alt: [[P('bunk', 1, 2), P('nightstand', 1, 1)]], count: [2, 7] , fallback: 'front' },
+    { zone: 'center', seq: [P('table', 2, 2)], count: [1, 1], chance: 85 },
+    { zone: 'west', seq: [P('desk', 2, 2)], count: [1, 1], chance: 70 },
+    { zone: 'east', seq: [P('locker', 1, 1)], count: [1, 2], chance: 70 },
+    { zone: 'corner', seq: [P('plant', 1, 1)], count: [1, 2] },
+    { zone: 'front', seq: [P('locker', 1, 1)], count: [1, 3], chance: 50 },
+  ],
+  storage: [
+    { zone: 'back', seq: [P('shelf', 2, 1)], count: [2, 5] , fallback: 'front' },
+    { zone: 'west', seq: [P('crates', 1, 1), P('barrels', 1, 1)], count: [2, 4] },
+    { zone: 'center', seq: [P('crateStack', 2, 2)], count: [1, 1], chance: 80 },
+    { zone: 'east', seq: [P('container', 2, 1)], count: [1, 2], gap: 1 },
+    { zone: 'corner', seq: [P('barrels', 1, 1), P('crates', 1, 1)], count: [1, 3] },
+    { zone: 'front', seq: [P('barrels', 1, 1), P('crates', 1, 1)], count: [1, 3], chance: 65 },
+  ],
+  cargo: [
+    { zone: 'back', seq: [P('container', 2, 1)], alt: [[P('container', 3, 1)]], count: [2, 4] , fallback: 'front' },
+    { zone: 'center', seq: [P('crateStack', 2, 2)], count: [1, 1], chance: 85 },
+    { zone: 'west', seq: [P('crates', 1, 1)], count: [1, 3] },
+    { zone: 'east', seq: [P('crates', 1, 1), P('barrels', 1, 1)], count: [1, 3] },
+    { zone: 'corner', seq: [P('barrels', 1, 1)], count: [1, 2] },
+    { zone: 'front', seq: [P('crates', 1, 1), P('barrels', 1, 1)], count: [1, 3], chance: 65 },
+  ],
+  comms: [
+    { zone: 'center', seq: [P('dishArray', 2, 2)], count: [1, 1], chance: 85, fallback: 'backEnd' },
+    { zone: 'back', seq: [P('commsConsole', 2, 2)], count: [1, 3], gap: 1 , fallback: 'front' },
+    { zone: 'east', seq: [P('serverRack', 1, 1)], count: [1, 3] },
+    { zone: 'west', seq: [P('antennaRack', 1, 1)], count: [1, 2], gap: 1 },
+    { zone: 'corner', seq: [P('plant', 1, 1)], count: [1, 1] },
+    { zone: 'front', seq: [P('antennaRack', 1, 1)], count: [1, 2], chance: 50, gap: 2 },
+  ],
+  lab: [
+    { zone: 'center', seq: [P('labIsland', 3, 2)], alt: [[P('labIsland', 2, 2)]], count: [1, 1], chance: 90, fallback: 'front' },
+    { zone: 'back', seq: [P('fumeHood', 2, 1), P('workbench', 2, 1)], count: [2, 4] , fallback: 'front' },
+    { zone: 'west', seq: [P('specimenTank', 1, 1)], count: [2, 3] },
+    { zone: 'east', seq: [P('cabinet', 1, 1), P('specimenTank', 1, 1)], count: [1, 3] },
+    { zone: 'corner', seq: [P('plant', 1, 1)], count: [1, 1] },
+    { zone: 'front', seq: [P('workbench', 2, 1)], count: [1, 2], chance: 75, gap: 1 },
+  ],
+  cryoBay: [
+    { zone: 'back', seq: [P('cryoPod', 1, 2), P('monitor', 1, 1)], count: [2, 7] , fallback: 'front' },
+    { zone: 'west', seq: [P('locker', 1, 1)], count: [1, 3] },
+    { zone: 'east', seq: [P('terminal', 2, 2)], count: [1, 1], chance: 70 },
+    { zone: 'corner', seq: [P('plant', 1, 1)], count: [1, 1] },
+  ],
+  escapePod: [
+    { zone: 'back', seq: [P('seatRow', 3, 1)], alt: [[P('seatRow', 2, 1)]], count: [2, 2] },
+    { zone: 'east', seq: [P('locker', 1, 2)], count: [1, 1] },
+    { zone: 'corner', seq: [P('fuelCell', 1, 1)], count: [1, 2] },
+  ],
 };
 
-const SHAPES: readonly (readonly [number, number])[] = [[1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [1, 3]];
+/** Every prop kind each room type can contain (used by tests and the renderer). */
+export const PROP_KINDS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  Object.entries(RECIPES).map(([type, list]) => [type, [...new Set(list.flatMap((p) => [...p.seq, ...(p.alt ?? []).flat()].map((x) => x.kind)))]]),
+);
 
 export interface RoomInteriorInput {
   readonly room: number;
@@ -31,109 +129,6 @@ export interface RoomInteriorInput {
 }
 
 const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-
-/** Cells inside `rect` reserved for walking: a tree of shortest paths joining all anchors, widened by 1. */
-export function reservedCells(rect: Rect, anchors: readonly (readonly [number, number])[]): Set<number> {
-  const W = rect.w, H = rect.h;
-  const local = (x: number, y: number) => (y - rect.y) * W + (x - rect.x);
-  const reserved = new Set<number>();
-  if (!anchors.length) return reserved;
-  // BFS from the first anchor over the (still empty) room floor.
-  const [ax, ay] = anchors[0]!;
-  const prev = new Int32Array(W * H).fill(-2);
-  const start = local(ax, ay);
-  prev[start] = -1;
-  const queue = [start];
-  for (let h = 0; h < queue.length; h++) {
-    const i = queue[h]!;
-    const x = i % W, y = (i - x) / W;
-    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]] as const) {
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-      const j = ny * W + nx;
-      if (prev[j] === -2) { prev[j] = i; queue.push(j); }
-    }
-  }
-  const path = new Set<number>();
-  for (const [x, y] of anchors) for (let i = local(x, y); i !== -1; i = prev[i]!) path.add(i);
-  for (const i of path) {
-    const x = i % W, y = (i - x) / W;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, ny = y + dy;
-      if (nx >= 0 && ny >= 0 && nx < W && ny < H) reserved.add(ny * W + nx);
-    }
-  }
-  return reserved;
-}
-
-/**
- * Places props in one room and returns them (cells are not modified here).
- * Most props hug a wall; big rooms may get one free-standing island with clearance all round.
- */
-export function placeRoomProps(rng: Rng, input: RoomInteriorInput, firstId: number): Prop[] {
-  const { rect, room } = input;
-  const kinds = PROP_KINDS[input.type] ?? ['crates'];
-  // Anchors: door inner cells and keep-clear points.
-  const anchors: [number, number][] = [];
-  for (const d of input.doors) {
-    if (d.room !== room) continue;
-    for (const [x, y] of d.cells) anchors.push([Math.min(Math.max(x, rect.x), rect.x + rect.w - 1), Math.min(Math.max(y, rect.y), rect.y + rect.h - 1)]);
-  }
-  const clear = input.keepClear.map(cellOf);
-  anchors.push(...clear);
-  const reserved = reservedCells(rect, anchors);
-  const blocked = new Uint8Array(rect.w * rect.h);
-  for (const i of reserved) blocked[i] = 1;
-  for (const [cx, cy] of clear) {
-    for (let y = rect.y; y < rect.y + rect.h; y++) for (let x = rect.x; x < rect.x + rect.w; x++) {
-      if (cheb(x, y, cx, cy) <= 1) blocked[(y - rect.y) * rect.w + (x - rect.x)] = 1;
-    }
-  }
-
-  const area = rect.w * rect.h;
-  const target = Math.min(7, Math.max(2, 1 + Math.floor(area / 16)));
-  const props: Prop[] = [];
-  const taken = new Uint8Array(rect.w * rect.h);
-  const fits = (r: Rect, island: boolean) => {
-    if (r.x < rect.x || r.y < rect.y || r.x + r.w > rect.x + rect.w || r.y + r.h > rect.y + rect.h) return false;
-    const pad = island ? 1 : 0;
-    for (let y = r.y - pad; y < r.y + r.h + pad; y++) for (let x = r.x - pad; x < r.x + r.w + pad; x++) {
-      if (x < rect.x || y < rect.y || x >= rect.x + rect.w || y >= rect.y + rect.h) {
-        if (island) return false; // islands keep a cell of floor from every wall
-        continue;
-      }
-      const i = (y - rect.y) * rect.w + (x - rect.x);
-      if (taken[i] || ((x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) && blocked[i])) return false;
-    }
-    return true;
-  };
-  let islandUsed = area < 60;
-  for (let tries = 0; tries < target * 12 && props.length < target; tries++) {
-    const [w, h] = SHAPES[rng.below(SHAPES.length)]!;
-    const island = !islandUsed && rng.below(100) < 20;
-    let x: number, y: number;
-    if (island) {
-      x = rng.int(rect.x + 1, rect.x + rect.w - w - 1);
-      y = rng.int(rect.y + 1, rect.y + rect.h - h - 1);
-    } else {
-      // Snap against one wall.
-      const wall = rng.below(4);
-      x = wall === 1 ? rect.x : wall === 3 ? rect.x + rect.w - w : rng.int(rect.x, rect.x + rect.w - w);
-      y = wall === 0 ? rect.y : wall === 2 ? rect.y + rect.h - h : rng.int(rect.y, rect.y + rect.h - h);
-    }
-    const r = { x, y, w, h };
-    if (!fits(r, island)) continue;
-    const cellsOf: number[] = [];
-    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) cellsOf.push((yy - rect.y) * rect.w + (xx - rect.x));
-    for (const i of cellsOf) taken[i] = 1;
-    if (!allFreeConnected(taken, rect.w, rect.h)) {
-      for (const i of cellsOf) taken[i] = 0; // would seal off a pocket of floor
-      continue;
-    }
-    if (island) islandUsed = true;
-    props.push({ id: firstId + props.length, room, rect: r, kind: kinds[rng.below(kinds.length)]! });
-  }
-  return props;
-}
 
 /** True when every free (non-taken) cell of the room is 4-connected to every other. */
 function allFreeConnected(taken: Uint8Array, W: number, H: number): boolean {
@@ -155,6 +150,151 @@ function allFreeConnected(taken: Uint8Array, W: number, H: number): boolean {
     }
   }
   return count === free;
+}
+
+/** Cells that must stay walkable: doorway approaches, keep-clear rings, the escape pod hatch bay. */
+export function blockedCells(input: RoomInteriorInput): Uint8Array {
+  const { rect, room } = input;
+  const W = rect.w, H = rect.h;
+  const blocked = new Uint8Array(W * H);
+  const mark = (x: number, y: number) => { if (x >= rect.x && y >= rect.y && x < rect.x + W && y < rect.y + H) blocked[(y - rect.y) * W + (x - rect.x)] = 1; };
+  for (const d of input.doors) {
+    if (d.room !== room) continue;
+    for (const [dx, dy] of d.cells) {
+      const ix = Math.min(Math.max(dx, rect.x), rect.x + W - 1), iy = Math.min(Math.max(dy, rect.y), rect.y + H - 1);
+      for (let y = iy - 1; y <= iy + 1; y++) for (let x = ix - 1; x <= ix + 1; x++) mark(x, y);
+      // Two more cells straight in from the doorway, so entrances never feel cramped.
+      const sx = Math.sign(ix - dx), sy = Math.sign(iy - dy);
+      for (let i = 1; i <= 2; i++) mark(ix + sx * i, iy + sy * i);
+    }
+  }
+  for (const p of input.keepClear) {
+    const [cx, cy] = cellOf(p);
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) mark(x, y);
+  }
+  if (input.type === 'escapePod') {
+    // Keep the floor in front of the airlock hatch (back wall centre) open.
+    const hx = rect.x + Math.floor((W - 2) / 2);
+    for (let x = hx; x < hx + 2; x++) for (let y = rect.y; y < rect.y + 2; y++) mark(x, y);
+  }
+  return blocked;
+}
+
+/** Candidate top-left cells for a piece in a zone, in order of preference. */
+function candidates(zone: Zone, rect: Rect, w: number, h: number, rng: Rng, mirrored: boolean): [number, number][] {
+  const out: [number, number][] = [];
+  const xs: number[] = [];
+  for (let x = rect.x; x + w <= rect.x + rect.w; x++) xs.push(x);
+  const ys: number[] = [];
+  for (let y = rect.y; y + h <= rect.y + rect.h; y++) ys.push(y);
+  const top = rect.y, bottom = rect.y + rect.h - h, left = rect.x, right = rect.x + rect.w - w;
+  const mid = rect.x + Math.floor((rect.w - w) / 2);
+  switch (zone) {
+    case 'back': for (const x of mirrored ? [...xs].reverse() : xs) out.push([x, top]); break;
+    case 'backCenter': for (const x of [...xs].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))) out.push([x, top]); break;
+    case 'backEnd': for (const x of mirrored ? xs : [...xs].reverse()) out.push([x, top]); break;
+    case 'front': for (const x of mirrored ? [...xs].reverse() : xs) out.push([x, bottom]); break;
+    case 'west': for (const y of ys.slice(1)) out.push([left, y]); break;
+    case 'east': for (const y of ys.slice(1)) out.push([right, y]); break;
+    case 'center': {
+      const cx = rect.x + (rect.w - w) / 2, cy = rect.y + (rect.h - h) / 2 + 0.5;
+      const all: [number, number][] = [];
+      for (let y = rect.y + 1; y + h <= rect.y + rect.h - 1; y++) for (let x = rect.x + 1; x + w <= rect.x + rect.w - 1; x++) all.push([x, y]);
+      all.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy) || a[1] - b[1] || a[0] - b[0]);
+      out.push(...all.slice(0, 12));
+      break;
+    }
+    case 'corner': {
+      const cs: [number, number][] = [[left, bottom], [right, bottom], [left, top], [right, top]];
+      for (let i = cs.length - 1; i > 0; i--) { const j = rng.below(i + 1); [cs[i], cs[j]] = [cs[j]!, cs[i]!]; }
+      out.push(...cs);
+      break;
+    }
+  }
+  return out;
+}
+
+/** Furnishes one room by its recipe. Returns props (cells are not modified here). */
+export function placeRoomProps(rng: Rng, input: RoomInteriorInput, firstId: number): Prop[] {
+  const { rect, room } = input;
+  const W = rect.w, H = rect.h;
+  const recipe = RECIPES[input.type] ?? RECIPES.storage!;
+  const blocked = blockedCells(input);
+  const taken = new Uint8Array(W * H);
+  const props: Prop[] = [];
+  const mirrored = rng.below(2) === 1;
+  const idx = (x: number, y: number) => (y - rect.y) * W + (x - rect.x);
+
+  const fits = (x: number, y: number, w: number, h: number, island: boolean): boolean => {
+    if (x < rect.x || y < rect.y || x + w > rect.x + W || y + h > rect.y + H) return false;
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (taken[idx(xx, yy)] || blocked[idx(xx, yy)]) return false;
+    if (island) {
+      // Islands keep a ring of walkable floor all round (and stay off the walls).
+      if (x === rect.x || y === rect.y || x + w === rect.x + W || y + h === rect.y + H) return false;
+      for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) if (taken[idx(xx, yy)]) return false;
+    }
+    return true;
+  };
+  const place = (x: number, y: number, piece: Piece): boolean => {
+    const cells: number[] = [];
+    for (let yy = y; yy < y + piece.h; yy++) for (let xx = x; xx < x + piece.w; xx++) cells.push(idx(xx, yy));
+    for (const i of cells) taken[i] = 1;
+    if (!allFreeConnected(taken, W, H)) { for (const i of cells) taken[i] = 0; return false; }
+    props.push({ id: firstId + props.length, room, rect: { x, y, w: piece.w, h: piece.h }, kind: piece.kind });
+    return true;
+  };
+  /** Keeps the floor ring around a free-standing landmark walkable for everything placed later. */
+  const reserveRing = (x: number, y: number, w: number, h: number) => {
+    for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) {
+      if (xx >= rect.x && yy >= rect.y && xx < rect.x + W && yy < rect.y + H && !taken[idx(xx, yy)]) blocked[idx(xx, yy)] = 1;
+    }
+  };
+
+  for (const pl of recipe) {
+    if (pl.chance !== undefined && rng.below(100) >= pl.chance) continue;
+    const options = [pl.seq, ...(pl.alt ?? [])];
+    const seq = options[rng.below(options.length)]!;
+    const want = rng.int(pl.count[0], pl.count[1]);
+    const gap = pl.gap ?? 0;
+    const zoneMirrored = pl.zone === 'west' || pl.zone === 'east' ? false : mirrored;
+    const zone: Zone = mirrored && pl.zone === 'west' ? 'east' : mirrored && pl.zone === 'east' ? 'west' : pl.zone;
+    // Sequences advance along their wall: `edge` is the next free position in the walking direction.
+    const linear = zone !== 'center' && zone !== 'corner';
+    const vertical = zone === 'west' || zone === 'east';
+    let edge = zoneMirrored && !vertical ? Infinity : -Infinity;
+    let placed = 0;
+    for (let n = 0; n < want; n++) {
+      const piece = seq[n % seq.length]!;
+      let ok = false;
+      for (const [x, y] of candidates(zone, rect, piece.w, piece.h, rng, zoneMirrored)) {
+        if (linear) {
+          if (vertical ? y < edge : zoneMirrored ? x + piece.w > edge : x < edge) continue;
+        }
+        if (!fits(x, y, piece.w, piece.h, zone === 'center')) continue;
+        if (place(x, y, piece)) {
+          if (zone === 'center') reserveRing(x, y, piece.w, piece.h);
+          edge = vertical ? y + piece.h + gap : zoneMirrored ? x - gap : x + piece.w + gap;
+          ok = true;
+          break;
+        }
+      }
+      if (ok) placed++;
+      else if (linear) break; // the wall is full
+    }
+    if (placed === 0 && pl.fallback) {
+      // Smallest variant first, in the fallback zone, then along the back or front wall.
+      const pieces = options.map((o) => o[0]!).sort((a, b) => a.w * a.h - b.w * b.h);
+      search: for (const piece of pieces) {
+        for (const z of [pl.fallback, 'back', 'front'] as const) {
+          for (const [x, y] of candidates(z, rect, piece.w, piece.h, rng, mirrored)) {
+            if (fits(x, y, piece.w, piece.h, false) && place(x, y, piece)) break search;
+          }
+        }
+      }
+    }
+    void placed;
+  }
+  return props;
 }
 
 /** Marks prop footprints as solid obstacle cells. */

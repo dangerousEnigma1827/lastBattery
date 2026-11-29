@@ -50,3 +50,18 @@ export function snapCamera(cam: Camera, target: Vec, viewW: number, viewH: numbe
   cam.x = c.x;
   cam.y = c.y;
 }
+
+/** A rectangle in world units: what must be on screen to show a room (walls included). */
+export interface Extent { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
+
+/**
+ * Room-aware framing: the world point to put at the centre of the usable view (the area the HUD
+ * leaves free). A room that fits is centred and stays still; a larger room is followed, but the
+ * view never scrolls past the room's own edges. Outside rooms (corridors) the player is followed.
+ */
+export function frameTarget(p: Vec, extent: Extent | null, usableW: number, usableH: number): Vec {
+  if (!extent) return p;
+  const axis = (v: number, view: number, lo: number, hi: number) =>
+    view >= hi - lo ? (lo + hi) / 2 : Math.min(Math.max(v, lo + view / 2), hi - view / 2);
+  return { x: axis(p.x, usableW, extent.x0, extent.x1), y: axis(p.y, usableH, extent.y0, extent.y1) };
+}

@@ -16,7 +16,7 @@ import { hardConstraintProblems, qualityScore, type ScoreBreakdown } from './qua
 import { geometryProblems } from './validate';
 import { digest } from './util';
 
-export const GENERATOR_VERSION = 2; // 2: room props (obstacles)
+export const GENERATOR_VERSION = 3; // 3: room furnishing recipes
 export const MAX_ATTEMPTS = 40;
 /** Extra attempts allowed only to find any map passing the hard constraints. */
 export const MAX_FALLBACK_ATTEMPTS = 200;

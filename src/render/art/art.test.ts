@@ -5,7 +5,7 @@ import { idle, interact, roomAnchor, walkTo } from '../../game/testing/autopilot
 import { DIFFICULTIES } from '../../gen/difficulty';
 import { generateMap } from '../../gen/generate';
 import { CORRIDOR, DOOR, FLOOR, OBSTACLE, WALL, type WorldGeometry } from '../../gen/geometry';
-import { PROP_KINDS } from '../../gen/interiors';
+import { PROP_KINDS, RECIPES } from '../../gen/interiors';
 import { makePrototypeMap, prototypeComponents } from '../../gen/prototype';
 import { geometryProblems } from '../../gen/validate';
 import { drawAstronaut } from './astronaut';
@@ -153,9 +153,13 @@ describe('world scale (docs/world-scale.md)', () => {
   });
 
   it('every prop draws within its footprint (no stretched or overflowing furniture)', () => {
-    const kinds = new Set([...Object.values(PROP_KINDS).flat(), 'plant', 'ivStand', 'nightstand', 'sink']);
-    for (const kind of kinds) {
-      for (const rect of [{ x: 2, y: 3, w: 1, h: 1 }, { x: 2, y: 3, w: 1, h: 2 }, { x: 2, y: 3, w: 3, h: 1 }, { x: 2, y: 3, w: 2, h: 2 }]) {
+    // Every footprint each kind can actually get (recipes and the prototype), plus a 1x1 for extras.
+    const shapes = new Map<string, Set<string>>();
+    const add = (k: string, w: number, h: number) => { if (!shapes.has(k)) shapes.set(k, new Set()); shapes.get(k)!.add(`${w}x${h}`); };
+    for (const list of Object.values(RECIPES)) for (const pl of list) for (const pc of [...pl.seq, ...(pl.alt ?? []).flat()]) add(pc.kind, pc.w, pc.h);
+    for (const p of makePrototypeMap().geometry.props) add(p.kind, p.rect.w, p.rect.h);
+    for (const [kind, set] of shapes) {
+      for (const rect of [...set].map((k) => { const [w, h] = k.split('x').map(Number); return { x: 2, y: 3, w: w!, h: h! }; })) {
         const xs: number[] = [];
         const state: Record<string, unknown> = {};
         const rec = (...a: unknown[]) => { if (typeof a[0] === 'number') xs.push(a[0] as number); };

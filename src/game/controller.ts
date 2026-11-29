@@ -6,9 +6,13 @@ import type { RunConfig } from '../app/screenMachine';
 import { generateMap } from '../gen/generate';
 import { CELL } from '../gen/geometry';
 import { makePrototypeMap } from '../gen/prototype';
+import { LOW_WALL_H, WALL_H } from '../render/art/palette';
 import { IllustratedRenderer } from '../render/art/scene';
 import { drawDynamic, drawStatic, type Floater } from '../render/greybox';
-import { followCamera, snapCamera, type Camera } from './camera';
+import { followCamera, frameTarget, snapCamera, type Camera, type Extent } from './camera';
+
+/** Furthest the camera zooms out to fit a large room (keeps the crew readable). */
+const MIN_ZOOM = 0.72;
 import { buildHud, sameHud, type HudSnapshot } from './hud';
 import { CAPTURED_KEYS, InputState } from './input';
 import { GameSession, TICK } from './session';
@@ -31,7 +35,9 @@ export class GameController {
   private session: GameSession | null = null;
   private art: IllustratedRenderer | null = null;
   /** 'illustrated' = Phase 5 renderer; 'greybox' = Phase 3 renderer. */
-  renderer: 'greybox' | 'illustrated' = 'greybox';
+  renderer: 'greybox' | 'illustrated' = 'illustrated';
+  /** Extra zoom-out (<= 1) so a whole room fits the usable view; smoothed between rooms. */
+  private zoom = 1;
   private run: RunConfig | null = null;
   private running = false;
   private debug = false;
@@ -80,6 +86,8 @@ export class GameController {
     this.endFired = false;
     this.deduction = null;
     this.input.clear();
+    this.zoom = 1;
+    this.zoom = this.desiredZoom(this.session.pos);
     const { viewW, viewH, room } = this.view();
     const g = this.session.map.geometry;
     snapCamera(this.camera, this.cameraTarget(this.session.pos), viewW, viewH, g.width * CELL, g.height * CELL, room);
@@ -115,16 +123,53 @@ export class GameController {
     // About 21 x 12.5 cells on screen (docs/world-scale.md), readable on small and large windows.
     return Math.max(34, Math.min(72, Math.round(Math.min(innerWidth / 21, innerHeight / 12.5))));
   }
-  private view() {
-    const k = this.cellPx() / CELL;
-    // Headroom so the HUD (top row, prompt at the bottom) never covers the ship's edge rooms.
-    const room = { top: (innerWidth < 720 ? 250 : 140) / k, bottom: 110 / k };
-    return { viewW: innerWidth / k, viewH: innerHeight / k, room };
+  /** Screen pixels covered by the HUD at the top (measured) and bottom (footer and prompt). */
+  private insets(): { top: number; bottom: number } {
+    const hud = document.querySelector('.hud-top');
+    const top = hud ? hud.getBoundingClientRect().bottom + 8 : 140;
+    return { top: Math.min(top, innerHeight * 0.45), bottom: 52 };
   }
 
-  /** In 3/4 everything rises northwards (walls, furniture), so frame a little north of the feet. */
+  private view() {
+    const k = (this.cellPx() * this.zoom) / CELL;
+    const inset = this.insets();
+    // Headroom so the HUD never covers the ship's edge rooms; the usable view is what the HUD leaves free.
+    const room = { top: inset.top / k, bottom: inset.bottom / k };
+    return { viewW: innerWidth / k, viewH: innerHeight / k, room, usableH: (innerHeight - inset.top - inset.bottom) / k, shiftY: (inset.top - inset.bottom) / 2 / k };
+  }
+
+  /**
+   * Where the camera centre should be. Rooms are framed as a whole when they fit the usable view;
+   * in 3/4 everything rises northwards, so the frame includes the back wall's full height.
+   */
   private cameraTarget(p: { x: number; y: number }) {
-    return { x: p.x, y: p.y - (this.art ? 2 * CELL : 0) };
+    const { viewW, usableH, shiftY } = this.view();
+    const extent = this.roomExtent(p);
+    const lift = this.art ? 2 * CELL : 0;
+    const t = frameTarget({ x: p.x, y: p.y - (extent ? 0 : lift) }, extent, viewW, usableH);
+    return { x: t.x, y: t.y - shiftY };
+  }
+
+  /** What must be visible to show the player's room (walls included), or null in corridors. */
+  private roomExtent(p: { x: number; y: number }): Extent | null {
+    const g = this.session?.map.geometry;
+    if (!g || !this.art) return null;
+    const r = g.roomOf[Math.floor(p.y / CELL) * g.width + Math.floor(p.x / CELL)] ?? -1;
+    const rect = r >= 0 ? g.rooms[r] : undefined;
+    if (!rect) return null;
+    return {
+      x0: (rect.x - 1.4) * CELL, x1: (rect.x + rect.w + 1.4) * CELL,
+      y0: (rect.y - 1) * CELL - WALL_H - 6, y1: (rect.y + rect.h + 1) * CELL + LOW_WALL_H,
+    };
+  }
+
+  /** Zoom that fits the player's room into the area the HUD leaves free (never below MIN_ZOOM). */
+  private desiredZoom(p: { x: number; y: number }): number {
+    const e = this.roomExtent(p);
+    if (!e) return this.zoom; // corridors keep the current zoom: no pumping at every doorway
+    const kb = this.cellPx() / CELL, inset = this.insets();
+    const fit = Math.min((innerWidth - 24) / ((e.x1 - e.x0) * kb), (innerHeight - inset.top - inset.bottom) / ((e.y1 - e.y0) * kb));
+    return Math.min(1, Math.max(MIN_ZOOM, fit));
   }
 
   private readonly onResize = () => {
@@ -199,7 +244,9 @@ export class GameController {
     }
 
     const px = this.cellPx();
-    const k = px / CELL;
+    if (this.running) this.zoom += (this.desiredZoom(s.pos) - this.zoom) * (1 - Math.exp(-3 * dt));
+    const z = this.art ? this.zoom : 1;
+    const k = (px * z) / CELL;
     const { viewW, viewH, room } = this.view();
     const g = s.map.geometry;
     followCamera(this.camera, this.cameraTarget(s.pos), this.running ? dt : 0, viewW, viewH, g.width * CELL, g.height * CELL, room);
@@ -212,9 +259,11 @@ export class GameController {
     ctx.translate(ox, oy);
     const alpha = this.running ? this.accumulator / TICK : 1;
     if (this.art) {
+      // Static art is cached at the base scale; the room-fit zoom is a canvas scale on top.
+      ctx.scale(z, z);
       this.art.draw(ctx, {
         cellPx: px, time: this.elapsed, dt: this.running ? dt : 0, alpha, floaters: this.floaters,
-        view: { x0: -ox, y0: -oy, x1: innerWidth - ox, y1: innerHeight - oy },
+        view: { x0: -ox / z, y0: -oy / z, x1: (innerWidth - ox) / z, y1: (innerHeight - oy) / z },
       });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const v = ctx.createRadialGradient(innerWidth / 2, innerHeight / 2, Math.min(innerWidth, innerHeight) * 0.35, innerWidth / 2, innerHeight / 2, Math.max(innerWidth, innerHeight) * 0.75);

@@ -77,12 +77,12 @@ export function fixturePlan(g: WorldGeometry, map: LogicalMap): Map<number, Fixt
   const set = (x: number, y: number, f: Fixture) => { if (!plan.has(y * W + x)) plan.set(y * W + x, f); };
   const kindFor = (prop: string): FixtureKind | null => {
     switch (prop) {
-      case 'medBed': case 'bunk': case 'cryoPod': return 'vitals';
-      case 'scanner': case 'chartTable': case 'workbench': return 'equipment';
-      case 'terminal': case 'desk': case 'monitor': case 'console': case 'controlPanel': return 'display';
-      case 'nightstand': case 'plant': case 'table': return 'sconce';
+      case 'medBed': case 'cryoPod': return 'vitals';
+      case 'scanner': case 'chartTable': case 'workbench': case 'generator': case 'reactorCore': case 'fumeHood': return 'equipment';
+      case 'terminal': case 'desk': case 'monitor': case 'console': case 'controlPanel': case 'consoleBank': case 'commsConsole': return 'display';
+      case 'nightstand': case 'plant': case 'table': case 'bunk': return 'sconce';
       case 'seatRow': return 'placard';
-      case 'cabinet': case 'locker': case 'shelf': case 'serverRack': case 'antennaRack': case 'toolRack': return null;
+      case 'cabinet': case 'locker': case 'shelf': case 'serverRack': case 'antennaRack': case 'toolRack': case 'container': case 'crateStack': return null;
       default: return 'conduit';
     }
   };
@@ -522,25 +522,35 @@ export function drawDoor(ctx: Ctx, dg: DoorGeom, openness: number, locked: boole
   const k = s / CELL;
   const light = locked ? '#ff5a4a' : openness > 0.5 ? '#6ee68f' : '#ffc24a';
   if (dg.vertical) {
-    // Gap in a side wall, seen from above: portal posts at both ends, two slabs slide into the wall.
-    const H = WALL_H * k;
-    const x = dg.x0, top = dg.y0 - H, len = 2 * s;
-    const slab = (len / 2) * (1 - openness);
-    for (const [y, hgt] of [[top, slab], [top + len - slab, slab]] as const) {
-      if (hgt <= 0.5) continue;
-      ctx.fillStyle = mix(HULL.top, '#9aa3ad', 0.45);
-      ctx.fillRect(x + s * 0.2, y, s * 0.6, hgt);
-      ctx.fillStyle = '#e3a72f';
-      ctx.fillRect(x + s * 0.2, y + (y === top ? hgt - 2 : 0), s * 0.6, 2);
+    // One door in a side wall. Side walls show only their cap in 3/4, so the doorway is the cap
+    // carried across the opening as a frame: a dark well with one leaf that slides north into a
+    // wall pocket, an amber leading edge, and one status light. It reads as part of the wall.
+    const H = WALL_H * k, x = dg.x0, y0 = dg.y0, len = 2 * s;
+    const cap = ctx.createLinearGradient(x, 0, x + s, 0);
+    cap.addColorStop(0, HULL.topLight); cap.addColorStop(0.25, HULL.top); cap.addColorStop(1, mix(HULL.top, '#1c1f24', 0.25));
+    ctx.fillStyle = cap;
+    ctx.fillRect(x, y0 - H, s, len);
+    const ix = x + s * 0.16, iy = y0 - H + s * 0.14, iw = s * 0.68, ih = len - s * 0.28;
+    ctx.fillStyle = '#17151b'; // the opening, seen from above
+    ctx.fillRect(ix, iy, iw, ih);
+    const leaf = ih * (1 - openness);
+    if (leaf > 0.5) {
+      const g = ctx.createLinearGradient(ix, 0, ix + iw, 0);
+      g.addColorStop(0, '#d3d9df'); g.addColorStop(1, '#8d97a2');
+      ctx.fillStyle = g;
+      ctx.fillRect(ix, iy, iw, leaf);
+      ctx.fillStyle = 'rgba(20,24,30,0.25)';
+      for (let i = 1; i < 4; i++) ctx.fillRect(ix, iy + (leaf * i) / 4, iw, 1);
+      ctx.fillStyle = locked ? '#c0392b' : '#e3a72f';
+      ctx.fillRect(ix, iy + leaf - Math.max(2, s * 0.07), iw, Math.max(2, s * 0.07));
     }
-    for (const py of [top - s * 0.18, top + len]) {
-      ctx.fillStyle = '#5b5762';
-      ctx.fillRect(x - s * 0.08, py, s * 1.16, s * 0.18);
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fillRect(x - s * 0.08, py, s * 1.16, 1);
-    }
+    // Frame: bevelled jambs at both ends give the doorway depth.
+    ctx.strokeStyle = '#6b6773'; ctx.lineWidth = Math.max(1.5, s * 0.05);
+    ctx.strokeRect(ix - 1, iy - 1, iw + 2, ih + 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.fillRect(x, y0 - H, s, 1);
     ctx.fillStyle = light;
-    ctx.fillRect(x + s * 0.35, top - s * 0.14, s * 0.3, s * 0.08);
+    ctx.fillRect(x + s * 0.3, y0 - H + len - s * 0.11, s * 0.4, Math.max(2, s * 0.07));
     return;
   }
   const H = (dg.fullHeight ? WALL_H : LOW_WALL_H) * k;

@@ -40,9 +40,17 @@ export function cellPath(g: WorldGeometry, from: [number, number], to: RoomId, r
   return null;
 }
 
+/** The walkable floor cell nearest a room's centre (the centre itself may hold a landmark). */
 const center = (g: WorldGeometry, room: RoomId): [number, number] => {
   const r = g.rooms[room]!;
-  return [r.x + (r.w >> 1), r.y + (r.h >> 1)];
+  const cx = r.x + (r.w >> 1), cy = r.y + (r.h >> 1);
+  let best: [number, number] = [cx, cy], bestD = Infinity;
+  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+    if (!isWalkable(g.cells[y * g.width + x]!)) continue;
+    const d = Math.abs(x - cx) + Math.abs(y - cy);
+    if (d < bestD) { bestD = d; best = [x, y]; }
+  }
+  return best;
 };
 
 /** Every problem found; empty = the map is fully consistent and playable. */

@@ -35,8 +35,8 @@ const SIZE = 320; // working grid; cropped at the end
 const CORR_OWNER = 10_000; // owner ids >= this are corridors
 const ROOM_W: readonly [number, number] = [7, 12];
 const ROOM_H: readonly [number, number] = [6, 10];
-const CORRIDOR_LEN: readonly [number, number] = [2, 7];
-const LOOP_LEN: readonly [number, number] = [2, 10];
+const CORRIDOR_LEN: readonly [number, number] = [4, 7]; // min 4: the doors at both ends of a corridor must read as two separate doorways
+const LOOP_LEN: readonly [number, number] = [4, 10];
 const BEND_CHANCE = 35; // percent of grown corridors with one 90-degree turn
 const SIDES: readonly Side[] = ['N', 'E', 'S', 'W'];
 const OPPOSITE: Readonly<Record<Side, Side>> = { N: 'S', S: 'N', E: 'W', W: 'E' };

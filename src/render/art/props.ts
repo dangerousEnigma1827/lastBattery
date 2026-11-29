@@ -3,12 +3,11 @@
 // the shared key light. Static parts render once into a sprite; some kinds add a small animation.
 
 import type { Prop } from '../../gen/geometry';
+import { drawMachineAnimated, drawMachineStatic } from './machines';
 import { hash2, mix, type RoomTheme } from './palette';
+import { box, cylinder, M, OUT, screen } from './shapes';
 
 type Ctx = CanvasRenderingContext2D;
-
-/** Metres to world units. */
-const M = 16;
 
 /** Real size (width, depth, height in metres) per kind; width runs along the longer footprint side. */
 const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
@@ -16,17 +15,18 @@ const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
   sink: [0.8, 0.55, 0.9], terminal: [1.4, 0.7, 0.75], desk: [1.4, 0.7, 0.75], monitor: [1.2, 0.6, 0.75], console: [1.4, 0.7, 0.8],
   controlPanel: [1.0, 0.6, 1.0], seatRow: [0.6, 0.6, 1.2], locker: [0.9, 0.5, 1.9], fuelCell: [0.7, 0.7, 1.6],
   coolantTank: [0.8, 0.8, 1.9], specimenTank: [0.7, 0.7, 1.5], plant: [0.45, 0.45, 1.1], ivStand: [0.5, 0.5, 1.7],
-  crates: [0.9, 0.9, 0.8], container: [1.8, 0.9, 1.1], barrels: [0.6, 0.6, 0.9], shelf: [1.8, 0.45, 1.9],
-  workbench: [1.6, 0.7, 0.85], bunk: [0.9, 2.0, 1.5], table: [1.2, 0.8, 0.75], chartTable: [1.6, 1.0, 0.9],
+  crates: [0.9, 0.9, 0.8], container: [2.8, 0.9, 1.2], barrels: [0.6, 0.6, 0.9], shelf: [1.8, 0.45, 1.9],
+  workbench: [1.6, 0.7, 0.85], bunk: [0.9, 2.0, 1.6], table: [1.8, 1.8, 0.75], chartTable: [1.6, 1.0, 0.9],
   serverRack: [0.7, 0.9, 2.0], antennaRack: [0.8, 0.6, 2.0], cryoPod: [0.9, 2.1, 0.9], pipeBank: [1.0, 0.6, 2.0],
   turbine: [1.6, 1.6, 1.8], toolRack: [1.2, 0.4, 1.8],
+  engineCore: [2.8, 2.6, 1.8], generator: [1.7, 1.5, 1.4], reactorCore: [1.8, 1.8, 2.2], consoleBank: [3.6, 1.7, 0.95],
+  navTable: [1.6, 1.6, 0.95], commsConsole: [1.8, 1.6, 0.85], dishArray: [1.7, 1.7, 1.6], fumeHood: [1.8, 0.8, 2.1],
+  labIsland: [2.6, 1.4, 0.9], crateStack: [1.8, 1.7, 1.6],
 };
 const sizeOf = (kind: string) => SIZES[kind] ?? [0.9, 0.9, 1.0];
 
 /** Height in world units (used for shadows and depth). */
 export const propHeight = (kind: string) => sizeOf(kind)[2] * M;
-
-const OUT = 'rgba(30,24,34,0.6)';
 
 /** Footprint in px, with the object's height in px: the shared frame for sprite and overlay. */
 export interface PropFrame {
@@ -65,54 +65,12 @@ export function propBody(p: Prop, s: number): { x: number; y: number; w: number;
   return { x: b.x, y: b.y, w: b.w, d: b.d, h: b.h };
 }
 
-/** A box in 3/4: top face lifted by h, front face below it, bevel and outline. */
-function box(ctx: Ctx, x: number, y: number, w: number, d: number, h: number, top: string | CanvasGradient, front: string, r = 0): void {
-  const fg = ctx.createLinearGradient(0, y + d - h, 0, y + d);
-  fg.addColorStop(0, front);
-  fg.addColorStop(1, mix(front, '#1a1520', 0.3));
-  ctx.fillStyle = fg;
-  ctx.beginPath(); ctx.roundRect(x, y + d - h, w, h, [0, 0, r, r]); ctx.fill();
-  ctx.fillStyle = top;
-  ctx.beginPath(); ctx.roundRect(x, y - h, w, d, r); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.32)';
-  ctx.fillRect(x + r * 0.5, y - h, Math.max(0, w - r), Math.max(1, d * 0.05));
-  ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  ctx.fillRect(x, y + d - h - 0.5, w, Math.max(1, h * 0.05));
-  ctx.strokeStyle = OUT;
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.roundRect(x + 0.5, y - h + 0.5, Math.max(1, w - 1), Math.max(1, d + h - 1), r); ctx.stroke();
-}
-
-function cylinder(ctx: Ctx, cx: number, baseY: number, r: number, h: number, color: string): void {
-  const ry = r * 0.42;
-  const g = ctx.createLinearGradient(cx - r, 0, cx + r, 0);
-  g.addColorStop(0, mix(color, '#1a1520', 0.35));
-  g.addColorStop(0.32, mix(color, '#ffffff', 0.28));
-  g.addColorStop(1, mix(color, '#1a1520', 0.45));
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(cx - r, baseY - h);
-  ctx.lineTo(cx - r, baseY);
-  ctx.ellipse(cx, baseY, r, ry, 0, Math.PI, 0, true);
-  ctx.lineTo(cx + r, baseY - h);
-  ctx.fill();
-  ctx.strokeStyle = OUT; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = mix(color, '#ffffff', 0.2);
-  ctx.beginPath(); ctx.ellipse(cx, baseY - h, r, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-}
-
-function screen(ctx: Ctx, x: number, y: number, w: number, h: number): void {
-  ctx.fillStyle = '#2e333a';
-  ctx.beginPath(); ctx.roundRect(x - 1, y - 1, w + 2, h + 2, Math.min(w, h) * 0.12); ctx.fill();
-  ctx.fillStyle = '#142226';
-  ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-}
-
 /** Paints the static prop at frame f. */
 export function drawPropStatic(ctx: Ctx, kind: string, f: PropFrame, t: RoomTheme, seed: number): void {
   const b = body(f, kind);
   const { x, y, w, d, h, s } = b;
   ctx.lineJoin = 'round';
+  if (drawMachineStatic(ctx, kind, b, t, seed)) return;
   switch (kind) {
     case 'medBed': {
       // Hospital bed: steel frame on castors, raised head section, mattress, folded blanket, rails, chart.
@@ -348,6 +306,7 @@ export function drawPropStatic(ctx: Ctx, kind: string, f: PropFrame, t: RoomThem
 export function drawPropAnimated(ctx: Ctx, kind: string, f: PropFrame, t: RoomTheme, time: number, seed: number): void {
   const b = body(f, kind);
   const { x, y, w, d, h, s } = b;
+  if (drawMachineAnimated(ctx, kind, b, t, time, seed)) return;
   switch (kind) {
     case 'scanner': {
       const ph = (Math.sin(time * 1.4 + seed) + 1) / 2;
@@ -392,7 +351,7 @@ export function drawPropAnimated(ctx: Ctx, kind: string, f: PropFrame, t: RoomTh
       break;
     }
     case 'medBed': case 'cabinet': case 'sink': case 'seatRow': case 'locker': case 'plant': case 'ivStand':
-    case 'crates': case 'container': case 'barrels': case 'coolantTank': case 'specimenTank':
+    case 'crates': case 'container': case 'barrels': case 'coolantTank': case 'specimenTank': case 'crateStack':
       break;
     default: {
       const on = Math.sin(time * 3 + seed * 1.7) > 0;
