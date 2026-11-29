@@ -1,6 +1,11 @@
-// DP over the augmented state graph (room, rescue mask): dist[mask][room] = minimum battery spent
-// to stand in `room` having rescued exactly `mask`. Every action costs 1, so BFS settles each state
-// at its true minimum the first time it is reached.
+// Dynamic Programming over states (room, R), R = the set of rescued crew as a bitmask:
+//   dp[room][R] = minimum battery spent to stand in `room` having rescued exactly R.
+//   dp[start][empty] = 0, every other state starts at infinity.
+//   Moves:    (u, R) -> (v, R)          for each corridor-connected room v   (cost 1)
+//   Rescues:  (u, R) -> (u, R + {a})    for an unrescued crew member a in u  (cost 1)
+// Every transition costs exactly 1, so breadth-first search settles each state at its true minimum
+// the first time it is reached (BFS order = non-decreasing dp value).
+// Answer: max |R| with dp[pod][R] <= B, ties broken by the most battery left.
 //
 // Mode U (unrestricted, generation): explore(map) with no limit -> exact table for every mask.
 // Mode B (bounded, gameplay): bestWithin(table, B) is a query on that exact table.
@@ -21,8 +26,13 @@ export interface Exploration {
   readonly map: LogicalMap;
   readonly V: number;
   readonly K: number;
-  /** dist[mask * V + room]; INF = not reached (or beyond the limit). */
-  readonly dist: Uint16Array;
+  /**
+   * The DP table: dp[room][mask], stored row-major by mask (index mask * V + room) so each rescued
+   * set's row of rooms is contiguous. INF = not reachable (or beyond the limit). Read with dpAt().
+   */
+  readonly dp: Uint16Array;
+  /** States in the order BFS settled them (each one's dp value is final when it appears here). */
+  readonly order: Int32Array;
   /** State index this state was first reached from; -1 for the start state or unreached. */
   readonly parent: Int32Array;
   /** Battery limit used for pruning (Infinity = unrestricted). */
@@ -43,7 +53,7 @@ export function explore(map: LogicalMap, limit = Infinity, from?: { readonly roo
   const adj = adjacency(map);
   const byRoom = astronautsByRoom(map);
   const size = (1 << K) * V;
-  const dist = new Uint16Array(size).fill(INF);
+  const dp = new Uint16Array(size).fill(INF); // dp[mask * V + room], all infinity
   const parent = new Int32Array(size).fill(-1);
   const queue = new Int32Array(size);
   let head = 0;
@@ -53,21 +63,21 @@ export function explore(map: LogicalMap, limit = Infinity, from?: { readonly roo
   // must be canonical, see canonicalMask, so the symmetry rule below stays exact).
   const start = from ? from.mask * V + from.room : map.start;
   if (from && canonicalMask(map, from.mask) !== from.mask) throw new Error('explore: `from.mask` must be canonical');
-  dist[start] = 0;
+  dp[start] = 0; // dp[start][empty] = 0 (or the given mid-run state)
   queue[tail++] = start;
 
   while (head < tail) {
     const idx = queue[head++]!;
     const mask = Math.floor(idx / V);
     const room = idx - mask * V;
-    const next = dist[idx]! + 1;
+    const next = dp[idx]! + 1;
     if (next > limit) continue;
     const base = mask * V;
 
     for (const v of adj[room]!) {
       const j = base + v;
-      if (dist[j] === INF) {
-        dist[j] = next;
+      if (dp[j] === INF) {
+        dp[j] = next;
         parent[j] = idx;
         queue[tail++] = j;
       }
@@ -76,8 +86,8 @@ export function explore(map: LogicalMap, limit = Infinity, from?: { readonly roo
     for (const a of byRoom[room]!) {
       if (mask & (1 << a)) continue;
       const j = (mask | (1 << a)) * V + room;
-      if (dist[j] === INF) {
-        dist[j] = next;
+      if (dp[j] === INF) {
+        dp[j] = next;
         parent[j] = idx;
         queue[tail++] = j;
       }
@@ -85,7 +95,7 @@ export function explore(map: LogicalMap, limit = Infinity, from?: { readonly roo
     }
   }
 
-  return { map, V, K, dist, parent, limit, statesReached: tail };
+  return { map, V, K, dp, parent, limit, statesReached: tail, order: queue.subarray(0, tail) };
 }
 
 export function popcount(x: number): number {
@@ -94,8 +104,14 @@ export function popcount(x: number): number {
   return c;
 }
 
+/** dp[room][mask]: least battery spent to stand in `room` having rescued exactly `mask` (INF if unreachable). */
+export function dpAt(exp: Exploration, room: RoomId, mask: number): number {
+  return exp.dp[mask * exp.V + room]!;
+}
+
+/** Same as dpAt with the arguments in (mask, room) order (kept for existing callers). */
 export function distAt(exp: Exploration, mask: number, room: RoomId): number {
-  return exp.dist[mask * exp.V + room]!;
+  return dpAt(exp, room, mask);
 }
 
 /** Minimum battery to rescue everyone and reach the pod (Mode U). */
@@ -124,7 +140,7 @@ export interface BestOutcome {
  */
 export function bestWithin(exp: Exploration, B: number): BestOutcome | null {
   if (B > exp.limit) throw new Error(`exploration limited to ${exp.limit} cannot answer for battery ${B}`);
-  const { V, K, dist } = exp;
+  const { V, K, dp: dist } = exp;
   const pod = exp.map.pod;
   let best: BestOutcome | null = null;
   for (let mask = 0; mask < 1 << K; mask++) {
@@ -149,7 +165,7 @@ export function rescueCurve(exp: Exploration, from: number, to: number): number[
 export function reconstruct(exp: Exploration, mask: number, room: RoomId): Action[] {
   const { V } = exp;
   let idx = mask * V + room;
-  if (exp.dist[idx] === INF) throw new Error(`state (mask ${mask}, room ${room}) was never reached`);
+  if (exp.dp[idx] === INF) throw new Error(`state (mask ${mask}, room ${room}) was never reached`);
   const reversed: Action[] = [];
   while (exp.parent[idx]! !== -1) {
     const prev = exp.parent[idx]!;
