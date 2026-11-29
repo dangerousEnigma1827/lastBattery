@@ -37,7 +37,7 @@ describe('greybox renderer', () => {
       drawDynamic(f.ctx, session, opts);
       const solidOrOpen = m.geometry.cells.filter((k) => k !== 0).length; // everything except outside space
       expect(f.calls.filter((c) => c.fn === 'fillRect').length).toBeGreaterThanOrEqual(solidOrOpen);
-      expect(f.texts).toContain('ESCAPE POD');
+      expect(f.texts).toContain('Escape Pod');
       expect(f.texts.filter((t) => t === 'SOS')).toHaveLength(m.logical.astronauts.length);
     }
   });

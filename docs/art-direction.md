@@ -55,3 +55,17 @@ No black-and-neon-blue default look, glowing outlines around everything, flat un
 - **Walls respond to furniture:** fixtures are placed above what stands in front of them (bed → vitals unit, diagnostic pod → equipment panel, desk → display, seats → safety placards). Pilasters every 3 m give the rest of the wall its rhythm.
 - **Leading lines and light:** floor paths run from the doors to the room's centre, and warm light spills through open doorways.
 - **Every surface is layered:** cornice, cove light, panels, mid-rail, wainscot and baseboard on walls; a perimeter band, zones and an inlay on floors.
+
+## Interface (Phase 7)
+
+The UI is made of the ship's own materials, never of web-app parts.
+
+| Element | Rule |
+|---|---|
+| Menus and overlays | Ivory hull plates (`#ebe4d6`) in a steel frame, chamfered top-left and bottom-right corners. No pill shapes, no glass blur, no blue. |
+| HUD | Dark steel instrument modules (`#2b2830`). Battery top-left as a battery pack (one cell per charge). Crew top-right as helmets in each astronaut's suit colour. Room sign at the top centre in the room's accent colour. |
+| Type | Lilita One for titles, numbers, buttons and in-world signs (`DISPLAY_FONT`); Nunito 650–900 for reading text. Both self-hosted (OFL). Sentence case everywhere except floor stencils. |
+| Buttons | Console keys: a chamfered face with a lip that presses down. The main action is suit orange, a destructive one is alarm red, the rest are ivory. Focus and hover show an amber chevron cursor; Up and Down move it. |
+| Keys | Keycaps share one style in the DOM and in the world (the E above a target). |
+| Colour meaning | Charge green = battery and "free"; amber = cost or warning; red = alarm (pod lost, empty battery). Never colour alone: every signal also has an icon or words. |
+| Motion | One orchestrated moment per screen: the airlock opening on a run, plates settling in, the Optimal stamp. Feedback motion answers the player: battery jolt and drain, helmet pop on rescue. Reduced motion turns all of it off. |

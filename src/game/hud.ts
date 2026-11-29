@@ -60,7 +60,7 @@ export function buildHud(s: GameSession, difficulty: Difficulty, lastDeduction: 
     : s.status === 'stranded' ? 'Battery depleted'
     : inPodRoom ? 'Launch the escape pod at the console'
     : s.podLost ? 'The escape pod is out of reach. Save who you can.'
-    : 'Rescue astronauts, then reach the Escape Pod';
+    : 'Rescue astronauts, then reach the escape pod';
   return {
     status: s.status,
     battery: s.run.battery,

@@ -13,8 +13,8 @@ describe('HUD snapshot always mirrors the run state', () => {
     expect(h).toMatchObject({
       status: 'playing', battery: m.logical.battery, maxBattery: m.logical.battery, rescued: 0,
       total: m.logical.astronauts.length, remaining: m.logical.astronauts.length, transitions: 0,
-      roomName: 'Cryo Bay (start)', inCorridor: false, lowBattery: false, prompt: null,
-      objective: 'Rescue astronauts, then reach the Escape Pod', seedCode: m.seedCode, difficulty: 'normal',
+      roomName: 'Cryo Bay', inCorridor: false, lowBattery: false, prompt: null,
+      objective: 'Rescue astronauts, then reach the escape pod', seedCode: m.seedCode, difficulty: 'normal',
     });
   });
 

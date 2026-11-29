@@ -7,7 +7,7 @@ import type { Camera } from '../game/camera';
 import { CELL, CORRIDOR, DOOR, FLOOR, OBSTACLE, WALL } from '../gen/geometry';
 
 export const ROOM_LABEL: Readonly<Record<string, string>> = {
-  cryoBay: 'Cryo Bay (start)', escapePod: 'ESCAPE POD', medbay: 'Medbay', engine: 'Engine Room', reactor: 'Reactor',
+  cryoBay: 'Cryo Bay', escapePod: 'Escape Pod', medbay: 'Medbay', engine: 'Engine Room', reactor: 'Reactor',
   control: 'Control', comms: 'Comms', lab: 'Laboratory', storage: 'Storage', cargo: 'Cargo Hold', crewQuarters: 'Crew Quarters',
 };
 
