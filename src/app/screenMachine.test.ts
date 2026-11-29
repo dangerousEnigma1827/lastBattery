@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { appReducer, initialAppState, simulationRuns, type AppAction, type AppState } from './screenMachine';
+
+const go = (s: AppState, ...actions: AppAction[]) => actions.reduce(appReducer, s);
+const NEW: AppAction = { type: 'NEW_GAME', seed: 42n, difficulty: 'hard' };
+
+const ALL_ACTIONS: AppAction[] = [
+  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
+  { type: 'REQUEST', action: 'restart' }, { type: 'REQUEST', action: 'mainMenu' }, { type: 'CONFIRM' }, { type: 'CANCEL' },
+  { type: 'RESTART' }, { type: 'MAIN_MENU' }, { type: 'RUN_ENDED', outcome: 'escaped' }, { type: 'RUN_ENDED', outcome: 'stranded' },
+];
+
+describe('app state machine', () => {
+  it('menu -> new game starts playing with the chosen difficulty and seed', () => {
+    const s = go(initialAppState, NEW);
+    expect(s.screen).toEqual({ name: 'playing' });
+    expect(s.run).toEqual({ seed: 42n, difficulty: 'hard', attempt: 0 });
+    expect(simulationRuns(s)).toBe(true);
+  });
+
+  it('instructions open from the menu and from pause, and BACK returns to where you were', () => {
+    expect(go(initialAppState, { type: 'OPEN_INSTRUCTIONS' }, { type: 'BACK' }).screen.name).toBe('menu');
+    const paused = go(initialAppState, NEW, { type: 'PAUSE' });
+    const back = go(paused, { type: 'OPEN_INSTRUCTIONS' }, { type: 'BACK' });
+    expect(back.screen.name).toBe('paused');
+    expect(back.run).toEqual(paused.run);
+  });
+
+  it('pause stops the simulation; resume restarts it with the same run', () => {
+    const p = go(initialAppState, NEW, { type: 'PAUSE' });
+    expect(p.screen.name).toBe('paused');
+    expect(simulationRuns(p)).toBe(false);
+    const r = go(p, { type: 'RESUME' });
+    expect(r.screen.name).toBe('playing');
+    expect(r.run).toBe(p.run);
+  });
+
+  it('restart needs confirmation; cancel returns to where you were', () => {
+    const playing = go(initialAppState, NEW);
+    const asking = go(playing, { type: 'REQUEST', action: 'restart' });
+    expect(asking.screen).toEqual({ name: 'confirm', action: 'restart', back: 'playing' });
+    expect(simulationRuns(asking)).toBe(false);
+    expect(go(asking, { type: 'CANCEL' })).toEqual(playing);
+    const restarted = go(asking, { type: 'CONFIRM' });
+    expect(restarted.screen.name).toBe('playing');
+    expect(restarted.run).toEqual({ seed: 42n, difficulty: 'hard', attempt: 1 }); // same map, new attempt
+  });
+
+  it('main menu from pause needs confirmation and clears the run', () => {
+    const s = go(initialAppState, NEW, { type: 'PAUSE' }, { type: 'REQUEST', action: 'mainMenu' });
+    expect(s.screen).toEqual({ name: 'confirm', action: 'mainMenu', back: 'paused' });
+    expect(go(s, { type: 'CANCEL' }).screen.name).toBe('paused');
+    expect(go(s, { type: 'CONFIRM' })).toEqual(initialAppState);
+  });
+
+  it('a finished run goes to victory or game over; both offer restart, new game and main menu', () => {
+    for (const [outcome, screen] of [['escaped', 'victory'], ['stranded', 'gameover']] as const) {
+      const end = go(initialAppState, NEW, { type: 'RUN_ENDED', outcome });
+      expect(end.screen.name).toBe(screen);
+      expect(simulationRuns(end)).toBe(false);
+      expect(go(end, { type: 'RESTART' }).run).toEqual({ seed: 42n, difficulty: 'hard', attempt: 1 });
+      const fresh = go(end, { type: 'NEW_GAME', seed: 7n, difficulty: 'easy' });
+      expect(fresh.run).toEqual({ seed: 7n, difficulty: 'easy', attempt: 0 });
+      expect(go(end, { type: 'MAIN_MENU' })).toEqual(initialAppState);
+    }
+  });
+
+  it('a run can only end while playing (not while paused or confirming)', () => {
+    const paused = go(initialAppState, NEW, { type: 'PAUSE' });
+    expect(go(paused, { type: 'RUN_ENDED', outcome: 'escaped' })).toBe(paused);
+  });
+
+  it('every action that is not in the table leaves the state untouched (no hidden transitions)', () => {
+    const states: AppState[] = [
+      initialAppState,
+      go(initialAppState, { type: 'OPEN_INSTRUCTIONS' }),
+      go(initialAppState, NEW),
+      go(initialAppState, NEW, { type: 'PAUSE' }),
+      go(initialAppState, NEW, { type: 'REQUEST', action: 'restart' }),
+      go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'escaped' }),
+      go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'stranded' }),
+    ];
+    const allowed: Record<string, string[]> = {
+      menu: ['NEW_GAME', 'OPEN_INSTRUCTIONS'],
+      instructions: ['BACK'],
+      playing: ['PAUSE', 'REQUEST', 'RUN_ENDED'],
+      paused: ['RESUME', 'REQUEST', 'OPEN_INSTRUCTIONS'],
+      confirm: ['CANCEL', 'CONFIRM'],
+      victory: ['RESTART', 'NEW_GAME', 'MAIN_MENU'],
+      gameover: ['RESTART', 'NEW_GAME', 'MAIN_MENU'],
+    };
+    for (const s of states) {
+      for (const a of ALL_ACTIONS) {
+        const next = appReducer(s, a);
+        if (!allowed[s.screen.name]!.includes(a.type)) expect(next, `${s.screen.name} + ${a.type}`).toBe(s);
+        else expect(next, `${s.screen.name} + ${a.type}`).not.toBe(s);
+      }
+    }
+  });
+
+  it('a run always exists while playing, paused, confirming or on an end screen', () => {
+    const s0 = go(initialAppState, NEW);
+    for (const a of ALL_ACTIONS) {
+      const s = appReducer(s0, a);
+      if (s.screen.name !== 'menu' && s.screen.name !== 'instructions') expect(s.run).not.toBeNull();
+    }
+  });
+});

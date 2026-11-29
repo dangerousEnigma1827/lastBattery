@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#17112a" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='8' width='25' height='16' rx='3' fill='%2317112a' stroke='%23ebe4d6' stroke-width='3'/%3E%3Crect x='28' y='13' width='3' height='6' rx='1' fill='%23ebe4d6'/%3E%3Crect x='6' y='12' width='5' height='8' rx='1' fill='%23d64545'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/fonts/lilita-one-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <title>Last Battery</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #17112a; }
+      .boot { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 14px; color: #b9af9c; font: 800 15px 'Segoe UI', system-ui, sans-serif; }
+      .boot-cell { width: 54px; height: 22px; box-sizing: border-box; padding: 3px; border: 3px solid #cfc6b4; border-radius: 4px; position: relative; }
+      .boot-cell::before { content: ''; display: block; height: 100%; width: 30%; background: #e3a72f; border-radius: 1px; animation: boot 1s ease-in-out infinite alternate; }
+      .boot-cell::after { content: ''; position: absolute; right: -7px; top: 4px; width: 4px; height: 8px; background: #cfc6b4; border-radius: 0 2px 2px 0; }
+      @keyframes boot { to { width: 100%; } }
+      @media (prefers-reduced-motion: reduce) { .boot-cell::before { animation: none; width: 60%; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"><div class="boot" role="status"><div class="boot-cell"></div>Powering up</div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
