@@ -25,7 +25,9 @@ export type Screen =
   | { readonly name: 'gameover' }
   | { readonly name: 'debrief'; readonly back: 'victory' | 'gameover' }
   /** "How the ship's computer thinks"; returns to exactly the screen it was opened from. */
-  | { readonly name: 'computer'; readonly back: Screen };
+  | { readonly name: 'computer'; readonly back: Screen }
+  /** Sound settings; returns to exactly the screen it was opened from. */
+  | { readonly name: 'sound'; readonly back: Screen };
 
 export interface AppState {
   readonly screen: Screen;
@@ -39,6 +41,7 @@ export type AppAction =
   | { readonly type: 'OPEN_MAP' }
   | { readonly type: 'OPEN_DEBRIEF' }
   | { readonly type: 'OPEN_COMPUTER' }
+  | { readonly type: 'OPEN_SOUND' }
   | { readonly type: 'BACK' }
   | { readonly type: 'PAUSE' }
   | { readonly type: 'RESUME' }
@@ -65,12 +68,14 @@ export function appReducer(s: AppState, a: AppAction): AppState {
       if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: newRun(a) };
       if (a.type === 'OPEN_INSTRUCTIONS') return { ...s, screen: { name: 'instructions', back: 'menu' } };
       if (a.type === 'OPEN_COMPUTER') return { ...s, screen: { name: 'computer', back: scr } };
+      if (a.type === 'OPEN_SOUND') return { ...s, screen: { name: 'sound', back: scr } };
       return s;
     case 'instructions':
       if (a.type === 'BACK') return { ...s, screen: { name: scr.back } };
       if (a.type === 'OPEN_COMPUTER') return { ...s, screen: { name: 'computer', back: scr } };
       return s;
     case 'computer':
+    case 'sound':
       if (a.type === 'BACK') return { ...s, screen: scr.back };
       return s;
     case 'playing':
@@ -84,6 +89,7 @@ export function appReducer(s: AppState, a: AppAction): AppState {
       if (a.type === 'REQUEST') return { ...s, screen: { name: 'confirm', action: a.action, back: 'paused' } };
       if (a.type === 'OPEN_INSTRUCTIONS') return { ...s, screen: { name: 'instructions', back: 'paused' } };
       if (a.type === 'OPEN_MAP') return { ...s, screen: { name: 'map', back: 'paused' } };
+      if (a.type === 'OPEN_SOUND') return { ...s, screen: { name: 'sound', back: scr } };
       return s;
     case 'map':
       if (a.type === 'BACK') return { ...s, screen: { name: scr.back } };

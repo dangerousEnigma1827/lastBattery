@@ -1,4 +1,5 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { audio } from '../audio/engine';
 import type { ConfirmAction } from '../app/screenMachine';
 import { parseSeed } from '../core/rng';
 import type { HudSnapshot } from '../game/hud';
@@ -68,6 +69,7 @@ export function MainMenu(props: {
   onNewGame(seed?: bigint): void;
   onInstructions(): void;
   onComputer?(): void;
+  onSound?(): void;
   onPrototype?(): void;
 }) {
   const ref = useModal<HTMLDivElement>();
@@ -82,6 +84,7 @@ export function MainMenu(props: {
   return (
     <div className="screen menu-screen" ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="menu-scrim" aria-hidden="true" />
+      {props.onSound && <SoundButton onClick={props.onSound} />}
       <div className="menu-col">
         <div id={titleId}><Logo /></div>
         <p className="menu-tag">The ship is going dark and your suit holds its last charged battery. Save who you can, then reach the escape pod.</p>
@@ -115,6 +118,16 @@ export function MainMenu(props: {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Speaker button (main menu corner): opens Sound settings; shows when muted. */
+function SoundButton({ onClick }: { onClick(): void }) {
+  const muted = useSyncExternalStore((fn) => audio.subscribe(fn), () => audio.getSettings().muted);
+  return (
+    <button className="sound-corner" onClick={onClick} aria-label={muted ? 'Sound settings (muted)' : 'Sound settings'}>
+      <Icon name={muted ? 'muted' : 'sound'} /><span>Sound</span>
+    </button>
   );
 }
 
@@ -230,7 +243,7 @@ export function Instructions({ onBack, onComputer }: { onBack(): void; onCompute
   );
 }
 
-export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMenu(): void; onInstructions(): void; onMap?(): void; seedCode: string; hud?: HudSnapshot }) {
+export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMenu(): void; onInstructions(): void; onMap?(): void; onSound?(): void; seedCode: string; hud?: HudSnapshot }) {
   const ref = useModal<HTMLDivElement>(props.onResume);
   const titleId = useId();
   const h = props.hud;
@@ -243,6 +256,7 @@ export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMe
             {props.onMap && <Btn onClick={props.onMap}>Ship map</Btn>}
             <Btn onClick={props.onRestart}>Restart map</Btn>
             <Btn onClick={props.onInstructions}>How to play</Btn>
+            {props.onSound && <Btn onClick={props.onSound}>Sound</Btn>}
             <Btn onClick={props.onMainMenu}>Main menu</Btn>
           </nav>
           {h && (

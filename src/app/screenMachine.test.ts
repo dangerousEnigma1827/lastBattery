@@ -5,7 +5,7 @@ const go = (s: AppState, ...actions: AppAction[]) => actions.reduce(appReducer, 
 const NEW: AppAction = { type: 'NEW_GAME', seed: 42n, difficulty: 'hard' };
 
 const ALL_ACTIONS: AppAction[] = [
-  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'OPEN_MAP' }, { type: 'OPEN_DEBRIEF' }, { type: 'OPEN_COMPUTER' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
+  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'OPEN_MAP' }, { type: 'OPEN_DEBRIEF' }, { type: 'OPEN_COMPUTER' }, { type: 'OPEN_SOUND' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
   { type: 'REQUEST', action: 'restart' }, { type: 'REQUEST', action: 'mainMenu' }, { type: 'CONFIRM' }, { type: 'CANCEL' },
   { type: 'RESTART' }, { type: 'MAIN_MENU' }, { type: 'RUN_ENDED', outcome: 'escaped' }, { type: 'RUN_ENDED', outcome: 'stranded' },
 ];
@@ -61,6 +61,15 @@ describe('app state machine', () => {
     expect(c.screen.name).toBe('computer');
     expect(c.run).toEqual(d.run);
     expect(go(c, { type: 'BACK' })).toEqual(d); // back to the same debrief (and its result screen behind it)
+  });
+
+  it('sound settings open from the menu and from pause, and return there', () => {
+    expect(go(initialAppState, { type: 'OPEN_SOUND' }, { type: 'BACK' })).toEqual(initialAppState);
+    const paused = go(initialAppState, NEW, { type: 'PAUSE' });
+    const s = go(paused, { type: 'OPEN_SOUND' });
+    expect(s.screen.name).toBe('sound');
+    expect(simulationRuns(s)).toBe(false);
+    expect(go(s, { type: 'BACK' })).toEqual(paused);
   });
 
   it('pause stops the simulation; resume restarts it with the same run', () => {
@@ -119,13 +128,15 @@ describe('app state machine', () => {
       go(initialAppState, NEW, { type: 'OPEN_MAP' }),
       go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'stranded' }, { type: 'OPEN_DEBRIEF' }),
       go(initialAppState, { type: 'OPEN_COMPUTER' }),
+      go(initialAppState, { type: 'OPEN_SOUND' }),
     ];
     const allowed: Record<string, string[]> = {
-      menu: ['NEW_GAME', 'OPEN_INSTRUCTIONS', 'OPEN_COMPUTER'],
+      menu: ['NEW_GAME', 'OPEN_INSTRUCTIONS', 'OPEN_COMPUTER', 'OPEN_SOUND'],
       instructions: ['BACK', 'OPEN_COMPUTER'],
       computer: ['BACK'],
+      sound: ['BACK'],
       playing: ['PAUSE', 'REQUEST', 'RUN_ENDED', 'OPEN_MAP'],
-      paused: ['RESUME', 'REQUEST', 'OPEN_INSTRUCTIONS', 'OPEN_MAP'],
+      paused: ['RESUME', 'REQUEST', 'OPEN_INSTRUCTIONS', 'OPEN_MAP', 'OPEN_SOUND'],
       map: ['BACK'],
       confirm: ['CANCEL', 'CONFIRM'],
       victory: ['RESTART', 'NEW_GAME', 'MAIN_MENU', 'OPEN_DEBRIEF'],

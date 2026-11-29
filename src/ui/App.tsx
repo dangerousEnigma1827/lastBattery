@@ -11,6 +11,8 @@ import { Airlock, ShipBackdrop } from './art';
 import { ShipMap } from './ShipMap';
 import { Debrief } from './Debrief';
 import { ShipsComputer } from './Computer';
+import { SoundSettings } from './SoundSettings';
+import { audio } from '../audio/engine';
 
 /** One finished run = one automatic debrief (so "Back" to the result screen doesn't bounce). */
 const runKey = (r: RunConfig | null) => (r ? `${r.seed}|${r.difficulty}|${r.attempt}` : '');
@@ -35,11 +37,19 @@ export function App() {
     });
     if (new URLSearchParams(location.search).get('renderer') === 'greybox') c.renderer = 'greybox'; // debug view
     setController(c);
-    if (import.meta.env.DEV) (window as unknown as { __lastBattery: unknown }).__lastBattery = { controller: c, get state() { return stateRef.current; } };
+    if (import.meta.env.DEV) (window as unknown as { __lastBattery: unknown }).__lastBattery = { controller: c, audio, get state() { return stateRef.current; } };
     return () => c.destroy();
   }, []);
 
   const debriefSeen = useRef(new Set<string>());
+
+  // Audio may only start after a user gesture (browser autoplay rules): unlock on the first one.
+  useEffect(() => {
+    const unlock = () => audio.unlock();
+    addEventListener('pointerdown', unlock, true);
+    addEventListener('keydown', unlock, true);
+    return () => { removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
+  }, []);
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -77,11 +87,13 @@ export function App() {
           onNewGame={(seed) => newGame(seed)}
           onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })}
           onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })}
+          onSound={() => dispatch({ type: 'OPEN_SOUND' })}
           onPrototype={import.meta.env.DEV ? () => dispatch({ type: 'NEW_GAME', seed: 0n, difficulty: 'easy', prototype: true }) : undefined}
         />
       )}
       {scr.name === 'instructions' && <Instructions onBack={() => dispatch({ type: 'BACK' })} onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })} />}
       {scr.name === 'computer' && <ShipsComputer onBack={() => dispatch({ type: 'BACK' })} />}
+      {scr.name === 'sound' && <SoundSettings onBack={() => dispatch({ type: 'BACK' })} />}
       {scr.name === 'paused' && hud && (
         <PauseMenu
           seedCode={hud.seedCode}
@@ -91,6 +103,7 @@ export function App() {
           onMainMenu={() => dispatch({ type: 'REQUEST', action: 'mainMenu' })}
           onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })}
           onMap={() => dispatch({ type: 'OPEN_MAP' })}
+          onSound={() => dispatch({ type: 'OPEN_SOUND' })}
         />
       )}
       {scr.name === 'map' && session && <ShipMap session={session} onClose={() => dispatch({ type: 'BACK' })} />}
