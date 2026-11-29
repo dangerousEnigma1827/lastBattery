@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  batterySpent, initialState, isStranded, MOVE_COST, POD_ACTIVATION_COST, replay, ReplayError,
+  batterySpent, initialState, isDepleted, isStranded, MOVE_COST, POD_ACTIVATION_COST, replay, ReplayError,
   RESCUE_COST, step, type Action, type RunState,
 } from './rules';
 import { Rng } from './rng';
@@ -162,6 +162,10 @@ describe('stranded detection', () => {
     expect(isStranded(m, at(0, 1))).toBe(true);
     expect(isStranded(m, at(2, 0))).toBe(false); // in the pod room: launch is free
     expect(isStranded(m, { ...at(0, 0), escaped: true })).toBe(false);
+    // Game over needs both: out of reach AND nothing left to spend.
+    expect(isDepleted(m, at(0, 1))).toBe(false);
+    expect(isDepleted(m, at(0, 0))).toBe(true);
+    expect(isDepleted(m, at(2, 0))).toBe(false);
   });
 });
 

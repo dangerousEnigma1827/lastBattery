@@ -1,6 +1,7 @@
 // HUD data derived from the session. Pure, so every number the player sees is testable and is
 // always read from the same run state the rules produce (never tracked separately).
 
+import { POD_ACTIVATION_COST, RESCUE_COST } from '../core/rules';
 import { CORRIDOR } from '../core/transitions';
 import type { Difficulty } from '../gen/difficulty';
 import { ROOM_LABEL } from '../render/greybox';
@@ -10,6 +11,8 @@ export interface HudPrompt {
   readonly kind: 'rescue' | 'pod';
   readonly text: string;
   readonly enabled: boolean;
+  /** Battery cost of the action (shown next to the key). */
+  readonly cost: number;
 }
 
 export interface HudSnapshot {
@@ -23,7 +26,13 @@ export interface HudSnapshot {
   readonly remaining: number;
   readonly transitions: number;
   readonly roomName: string;
+  /** Room type of the current room ('' in corridors): drives signage colour. */
+  readonly roomType: string;
   readonly inCorridor: boolean;
+  /** Rescue state per astronaut id (true = rescued), for the crew manifest. */
+  readonly crew: readonly boolean[];
+  /** The escape pod can no longer be reached; the run continues until the battery is spent. */
+  readonly podLost: boolean;
   readonly objective: string;
   readonly prompt: HudPrompt | null;
   readonly seedCode: string;
@@ -44,12 +53,13 @@ export function buildHud(s: GameSession, difficulty: Difficulty, lastDeduction: 
   const total = m.astronauts.length;
   const inPodRoom = !inCorridor && zone === m.pod;
   const prompt: HudPrompt | null = !s.prompt || s.status !== 'playing' ? null
-    : s.prompt.kind === 'pod' ? { kind: 'pod', text: 'Press E to launch the escape pod', enabled: true }
-    : s.prompt.affordable ? { kind: 'rescue', text: 'Press E to rescue this astronaut (−1 battery)', enabled: true }
-    : { kind: 'rescue', text: 'Not enough battery to rescue', enabled: false };
+    : s.prompt.kind === 'pod' ? { kind: 'pod', text: 'Launch the escape pod', enabled: true, cost: POD_ACTIVATION_COST }
+    : s.prompt.affordable ? { kind: 'rescue', text: 'Rescue this astronaut', enabled: true, cost: RESCUE_COST }
+    : { kind: 'rescue', text: s.run.battery < RESCUE_COST ? 'Battery empty: no power to beam them out' : 'Step closer to reach them', enabled: false, cost: RESCUE_COST };
   const objective = s.status === 'escaped' ? 'Escaped!'
-    : s.status === 'stranded' ? 'Battery too low to reach the escape pod'
+    : s.status === 'stranded' ? 'Battery depleted'
     : inPodRoom ? 'Launch the escape pod at the console'
+    : s.podLost ? 'The escape pod is out of reach. Save who you can.'
     : 'Rescue astronauts, then reach the Escape Pod';
   return {
     status: s.status,
@@ -61,7 +71,10 @@ export function buildHud(s: GameSession, difficulty: Difficulty, lastDeduction: 
     remaining: total - s.run.rescues,
     transitions: s.run.transitions,
     roomName: inCorridor ? 'Corridor' : roomLabel(m.rooms[zone]!.type),
+    roomType: inCorridor ? '' : m.rooms[zone]!.type,
     inCorridor,
+    crew: m.astronauts.map((_, id) => (s.run.rescued & (1 << id)) !== 0),
+    podLost: s.podLost,
     objective,
     prompt,
     seedCode: s.map.seedCode,
@@ -74,5 +87,5 @@ export function buildHud(s: GameSession, difficulty: Difficulty, lastDeduction: 
 export function sameHud(a: HudSnapshot, b: HudSnapshot): boolean {
   return a.status === b.status && a.battery === b.battery && a.rescued === b.rescued && a.roomName === b.roomName
     && a.objective === b.objective && a.prompt?.text === b.prompt?.text && a.lastDeduction?.id === b.lastDeduction?.id
-    && a.seedCode === b.seedCode && a.difficulty === b.difficulty && a.maxBattery === b.maxBattery && a.transitions === b.transitions;
+    && a.podLost === b.podLost && a.prompt?.enabled === b.prompt?.enabled && a.seedCode === b.seedCode && a.difficulty === b.difficulty && a.maxBattery === b.maxBattery && a.transitions === b.transitions;
 }

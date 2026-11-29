@@ -1,7 +1,7 @@
 // Room-type furniture and machinery (engine, reactor, control, quarters, storage, comms, lab).
 // Each painter works in the prop's real-size body rectangle (px) and shares the light model.
 
-import { hash2, mix, type RoomTheme } from './palette';
+import { DISPLAY_FONT, hash2, mix, type RoomTheme } from './palette';
 import { box, cylinder, lamp, OUT, screen, trace } from './shapes';
 
 type Ctx = CanvasRenderingContext2D;
@@ -53,7 +53,7 @@ export function drawMachineStatic(ctx: Ctx, kind: string, b: Body, t: RoomTheme,
       ctx.strokeStyle = '#c9ced4'; ctx.lineWidth = Math.max(2, R * 0.12); ctx.stroke();
       for (const ex of [0.25, 0.75]) cylinder(ctx, x + w * ex, y + d * 0.35 - h * 0.85, Math.min(w, d) * 0.09, h * 0.2, '#7d838a');
       ctx.fillStyle = '#e3a72f'; ctx.fillRect(x + w * 0.62, y + d * 0.84 - h * 0.78, w * 0.2, h * 0.1);
-      ctx.fillStyle = '#2b2a2e'; ctx.font = `800 ${Math.round(s * 0.11)}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillStyle = '#2b2a2e'; ctx.font = `${Math.round(s * 0.11)}px ${DISPLAY_FONT}`; ctx.textAlign = 'center';
       ctx.fillText('HIGH VOLTAGE', x + w * 0.72, y + d * 0.84 - h * 0.71, w * 0.19);
       return true;
     }
@@ -230,7 +230,7 @@ export function drawMachineStatic(ctx: Ctx, kind: string, b: Body, t: RoomTheme,
         else ctx.fillRect(x, y + d - h + (h * i) / 8, w, 1.2);
       }
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.font = `800 ${Math.round(s * 0.16)}px "Arial Narrow", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `${Math.round(s * 0.16)}px ${DISPLAY_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(`LB-${100 + Math.floor(hash2(seed, 3) * 800)}`, x + w / 2, y + d - h / 2, w * 0.8);
       return true;
     }

@@ -6,7 +6,7 @@ import { CELL } from '../../gen/geometry';
 import type { Floater } from '../greybox';
 import { ASTRONAUT_HALF_W, drawAstronaut, drawCharacterShadow } from './astronaut';
 import { paintFloor } from './floor';
-import { CHAR_H, CREW_SUITS, CORRIDOR_THEME, PLAYER_SUIT, SPACE, WALL_H, hash2, themeFor, type RoomTheme } from './palette';
+import { CHAR_H, CREW_SUITS, CORRIDOR_THEME, DISPLAY_FONT, PLAYER_SUIT, SPACE, WALL_H, hash2, themeFor, type RoomTheme } from './palette';
 import { drawPropAnimated, drawPropStatic, frameOf, propHeight, type PropFrame } from './props';
 import { doorGeom, drawDecor, drawDoor, paintRun, runSize, wallRuns, type DoorGeom, type WallDecor, type WallRun } from './walls';
 
@@ -204,10 +204,11 @@ export class IllustratedRenderer {
     this.drawPrompt(ctx, s, k, o.time);
     for (const f of o.floaters) {
       ctx.globalAlpha = Math.max(0, 1 - f.age / 1.2);
-      ctx.font = `800 ${Math.round(s * 0.34)}px system-ui, sans-serif`;
+      ctx.font = `${Math.round(s * 0.36)}px ${DISPLAY_FONT}`;
       ctx.textAlign = 'center';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(20,16,30,0.8)';
+      ctx.lineWidth = Math.max(3, s * 0.09);
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#2b2830';
       const fy = f.y * k - CHAR_H * k - s * (0.3 + f.age * 0.8);
       ctx.strokeText(f.text, f.x * k, fy);
       ctx.fillStyle = f.color;
@@ -391,7 +392,7 @@ export class IllustratedRenderer {
     ctx.beginPath(); ctx.roundRect(x - w * 0.44, base - h - d * 0.86, w * 0.56, d * 0.72, s * 0.06); ctx.fill();
     const pulse = (Math.sin(time * 3) + 1) / 2;
     ctx.fillStyle = `rgba(255,170,80,${0.65 + 0.35 * pulse})`;
-    ctx.font = `800 ${Math.round(s * 0.17)}px system-ui, sans-serif`;
+    ctx.font = `${Math.round(s * 0.17)}px ${DISPLAY_FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('LAUNCH', x - w * 0.16, base - h - d * 0.5);
     ctx.fillStyle = '#3a3f46';
@@ -416,19 +417,35 @@ export class IllustratedRenderer {
     const sess = this.session;
     if (!sess.prompt || sess.status !== 'playing') return;
     const g = sess.map.geometry;
-    const a = sess.prompt.kind === 'pod' ? g.podConsole : g.astronauts[sess.prompt.astronaut]!;
-    const ok = sess.prompt.kind === 'pod' || sess.prompt.affordable;
-    const x = a.x * k, y = a.y * k - CHAR_H * k - s * (sess.prompt.kind === 'pod' ? 0.6 : 0.75) + Math.sin(time * 4) * s * 0.04;
-    const r = s * 0.24;
-    ctx.fillStyle = ok ? '#fff7e8' : '#7f1d1d';
-    ctx.strokeStyle = 'rgba(30,24,34,0.8)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.35); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = ok ? '#2b2530' : '#ffffff';
-    ctx.font = `800 ${Math.round(r * 1.2)}px system-ui, sans-serif`;
+    const pr = sess.prompt;
+    const pod = pr.kind === 'pod';
+    const a = pr.kind === 'pod' ? g.podConsole : g.astronauts[pr.astronaut]!;
+    const ok = pr.kind === 'pod' || pr.affordable;
+    // Target ring on the floor under whoever (or whatever) E acts on.
+    const ringR = s * (pod ? 0.75 : 0.5) * (1 + 0.06 * Math.sin(time * 5));
+    ctx.save();
+    ctx.strokeStyle = ok ? 'rgba(227,167,47,0.9)' : 'rgba(214,69,69,0.9)';
+    ctx.lineWidth = Math.max(2, s * 0.05);
+    ctx.setLineDash([s * 0.16, s * 0.1]);
+    ctx.lineDashOffset = -time * s * 0.4;
+    ctx.beginPath(); ctx.ellipse(a.x * k, a.y * k + s * 0.05, ringR, ringR * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    // A keycap above the target, styled like the HUD's keys.
+    const x = a.x * k, y = a.y * k - CHAR_H * k - s * (pod ? 1.05 : 0.42) + Math.sin(time * 4) * s * 0.04;
+    const r = s * 0.25, lip = r * 0.28;
+    ctx.fillStyle = 'rgba(20,16,30,0.35)';
+    ctx.beginPath(); ctx.roundRect(x - r, y - r + lip * 1.6, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.fillStyle = ok ? '#a54d10' : '#5a1f1f';
+    ctx.beginPath(); ctx.roundRect(x - r, y - r + lip, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.fillStyle = ok ? '#e2701d' : '#d64545';
+    ctx.beginPath(); ctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x - r * 0.7, y - r * 0.82, r * 1.4, r * 0.18);
+    ctx.fillStyle = '#fff8ec';
+    ctx.font = `${Math.round(r * 1.3)}px ${DISPLAY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(ok ? 'E' : '✕', x, y + r * 0.05);
+    ctx.fillText(ok ? 'E' : '!', x, y + r * 0.08);
   }
 }
 

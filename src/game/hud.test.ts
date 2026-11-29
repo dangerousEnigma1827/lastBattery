@@ -38,7 +38,7 @@ describe('HUD snapshot always mirrors the run state', () => {
           walkTo(s, m.geometry.astronauts[a.astronaut]!, [s.tracker.lastRoom]);
           idle(s, 25);
           const before = buildHud(s, m.difficulty, null);
-          expect(before.prompt).toEqual({ kind: 'rescue', text: 'Press E to rescue this astronaut (−1 battery)', enabled: true });
+          expect(before.prompt).toEqual({ kind: 'rescue', text: 'Rescue this astronaut', enabled: true, cost: 1 });
           interact(s);
         } else {
           walkTo(s, m.geometry.podConsole, [m.logical.pod]);
@@ -81,7 +81,7 @@ describe('HUD snapshot always mirrors the run state', () => {
     s.tick({ dir: null, interact: false }); // battery 0 far from the pod -> stranded
     const h = buildHud(s, 'normal', null);
     expect(h.status).toBe('stranded');
-    expect(h.objective).toBe('Battery too low to reach the escape pod');
+    expect(h.objective).toBe('Battery depleted');
     expect(h.prompt).toBeNull();
     expect(h.lowBattery).toBe(false);
   });
@@ -100,6 +100,6 @@ describe('HUD snapshot always mirrors the run state', () => {
     expect(sameHud(a, buildHud(s, 'normal', { id: 1, kind: 'move' }))).toBe(false);
     expect(sameHud(a, { ...a, battery: a.battery - 1 })).toBe(false);
     expect(sameHud(a, { ...a, rescued: 1 })).toBe(false);
-    expect(sameHud(a, { ...a, prompt: { kind: 'pod', text: 'x', enabled: true } })).toBe(false);
+    expect(sameHud(a, { ...a, prompt: { kind: 'pod', text: 'x', enabled: true, cost: 0 } })).toBe(false);
   });
 });

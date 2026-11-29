@@ -311,10 +311,21 @@ describe('escape pod and stranding', () => {
     expect(s.pos).toEqual(pos); // nothing moves after escaping
   });
 
-  it('runs out of reach of the pod -> stranded', () => {
+  it('out of reach of the pod with battery left: a warning, and play goes on', () => {
     const m = generateMap(8n, 'normal');
     const s = new GameSession(m);
-    s.run = { ...s.run, battery: 0 }; // pod is >= 3 rooms away
+    s.run = { ...s.run, battery: 1 }; // pod is >= 3 rooms away
+    const ev = s.tick({ dir: null, interact: false });
+    expect(s.status).toBe('playing');
+    expect(s.podLost).toBe(true);
+    expect(ev).toContainEqual({ kind: 'podLost' });
+    expect(s.tick({ dir: null, interact: false })).not.toContainEqual({ kind: 'podLost' }); // reported once
+  });
+
+  it('battery spent with the pod out of reach -> game over', () => {
+    const m = generateMap(8n, 'normal');
+    const s = new GameSession(m);
+    s.run = { ...s.run, battery: 0 };
     const ev = s.tick({ dir: null, interact: false });
     expect(s.status).toBe('stranded');
     expect(ev).toContainEqual(expect.objectContaining({ kind: 'stranded' }));

@@ -18,6 +18,9 @@ export const HULL = {
   exteriorShade: '#7b8188',
 };
 
+/** The game's display face (also used by the DOM UI), for in-world signs, labels and prompts. */
+export const DISPLAY_FONT = '"Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+
 export const SPACE = { top: '#1b1233', bottom: '#07080f', star: '#f3ecff' };
 export const KEY_LIGHT = '#fff1d6';
 export const SHADOW = 'rgba(28, 20, 36, 0.32)';

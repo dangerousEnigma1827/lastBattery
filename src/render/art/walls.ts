@@ -7,7 +7,7 @@
 
 import type { LogicalMap } from '../../core/types';
 import { CELL, CORRIDOR, DOOR, FLOOR, OBSTACLE, WALL, type Door, type WorldGeometry } from '../../gen/geometry';
-import { CORRIDOR_THEME, HULL, LOW_WALL_H, WALL_H, hash2, mix, themeFor, type RoomTheme } from './palette';
+import { CORRIDOR_THEME, DISPLAY_FONT, HULL, LOW_WALL_H, WALL_H, hash2, mix, themeFor, type RoomTheme } from './palette';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -431,7 +431,7 @@ function hatch(ctx: Ctx, x: number, fy: number, w: number, H: number, s: number)
   ctx.beginPath(); ctx.arc(cx, cy, R * 0.24, 0, Math.PI * 2); ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f5f2ea';
-  ctx.font = `800 ${Math.round(s * 0.16)}px "Arial Narrow", system-ui, sans-serif`;
+  ctx.font = `${Math.round(s * 0.16)}px ${DISPLAY_FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('POD 1', cx, cy + R * 1.18);
 }

@@ -138,6 +138,14 @@ export function batterySpent(state: RunState): number {
   return state.transitions * MOVE_COST + state.rescues * RESCUE_COST;
 }
 
+/**
+ * The run is over (game over): the pod is out of reach and no battery is left for anything else.
+ * Being out of reach alone does not end the run: the player may still rescue crew and explore.
+ */
+export function isDepleted(map: LogicalMap, state: RunState): boolean {
+  return isStranded(map, state) && state.battery < Math.min(MOVE_COST, RESCUE_COST);
+}
+
 /** True when the pod can no longer be reached and activated: no action can recover. */
 export function isStranded(map: LogicalMap, state: RunState): boolean {
   if (state.escaped) return false;

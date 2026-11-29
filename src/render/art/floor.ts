@@ -3,7 +3,7 @@
 
 import { CELL, CORRIDOR, DOOR, FLOOR, OBSTACLE, WALL, type Door, type Prop, type Rect, type WorldGeometry } from '../../gen/geometry';
 import type { LogicalMap } from '../../core/types';
-import { CORRIDOR_THEME, hash2, mix, themeFor, WALL_H, type RoomTheme } from './palette';
+import { CORRIDOR_THEME, DISPLAY_FONT, hash2, mix, themeFor, WALL_H, type RoomTheme } from './palette';
 import { propBody } from './props';
 
 type Ctx = CanvasRenderingContext2D;
@@ -115,11 +115,11 @@ function hazardStripes(ctx: Ctx, x: number, y: number, w: number, h: number, s: 
 
 function stencil(ctx: Ctx, text: string, x: number, y: number, size: number, color: string): void {
   ctx.save();
-  ctx.font = `800 ${Math.round(size)}px "Arial Narrow", "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `${Math.round(size)}px ${DISPLAY_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
-  ctx.globalAlpha = 0.16;
+  ctx.globalAlpha = 0.18;
   ctx.fillText(text, x, y);
   ctx.restore();
 }
@@ -354,7 +354,13 @@ function roomDecor(ctx: Ctx, r: Rect, t: RoomTheme, type: string, s: number, doo
     ctx.strokeStyle = 'rgba(240,220,190,0.35)'; ctx.lineWidth = s * 0.04;
     ctx.beginPath(); ctx.roundRect(x + w * 0.32, y + h * 0.37, w * 0.36, h * 0.31, s * 0.25); ctx.stroke();
   }
-  stencil(ctx, t.sign, x + w / 2, y + h - band - s * 0.45, s * 0.55, '#1d1a22');
+  // Room name stencilled by the front wall, kept clear of front doorways (whose walls would cut it).
+  const size = s * 0.5;
+  const half = t.sign.length * size * 0.3;
+  const front = doors.filter((d) => d.side === 'S').map((d) => (Math.min(...d.cells.map(([cx]) => cx)) + 1) * s);
+  const spots = [x + w / 2, x + band + half + s * 0.3, x + w - band - half - s * 0.3];
+  const sx = spots.find((c) => front.every((dx) => Math.abs(dx - c) > half + s * 1.6)) ?? spots[1]!;
+  stencil(ctx, t.sign, sx, y + h - band - s * 0.5, size, '#1d1a22');
 }
 
 function hexA(hex: string, a: number): string {

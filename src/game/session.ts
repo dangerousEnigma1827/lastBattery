@@ -2,7 +2,7 @@
 // Battery only ever changes through core/rules (via core/transitions for room entries).
 // No DOM here, so every behaviour is unit-testable; the browser layer just feeds input and draws.
 
-import { canRescue, initialState, isStranded, MOVE_COST, step, type Action, type GameEvent, type RunState } from '../core/rules';
+import { canRescue, initialState, isDepleted, isStranded, MOVE_COST, step, type Action, type GameEvent, type RunState } from '../core/rules';
 import { createTracker, CORRIDOR, enterZone, type RoomTracker, type Zone } from '../core/transitions';
 import type { AstronautId, RoomId } from '../core/types';
 import type { GeneratedMap } from '../gen/generate';
@@ -37,6 +37,7 @@ export interface TickInput {
 export type SessionEvent =
   | GameEvent
   | { readonly kind: 'blocked'; readonly reason: string }
+  | { readonly kind: 'podLost' }
   | { readonly kind: 'stranded'; readonly room: RoomId; readonly battery: number };
 
 export class GameSession {
@@ -50,6 +51,8 @@ export class GameSession {
   facing: Dir = 'down';
   moving = false;
   status: SessionStatus = 'playing';
+  /** The escape pod can no longer be reached (the run continues until the battery is spent). */
+  podLost = false;
   prompt: Prompt = null;
   /** Seconds left of the post-rescue interaction lock. */
   lock = 0;
@@ -170,7 +173,11 @@ export class GameSession {
       }
     }
 
-    if (this.status === 'playing' && isStranded(this.map.logical, this.run)) {
+    if (this.status === 'playing' && !this.podLost && isStranded(this.map.logical, this.run)) {
+      this.podLost = true; // a warning only: the run goes on until the battery is spent
+      events.push({ kind: 'podLost' });
+    }
+    if (this.status === 'playing' && isDepleted(this.map.logical, this.run)) {
       this.status = 'stranded';
       events.push({ kind: 'stranded', room: this.tracker.lastRoom, battery: this.run.battery });
     }

@@ -7,6 +7,7 @@ import type { Difficulty } from '../gen/difficulty';
 import { newSeed } from '../gen/generate';
 import { Hud } from './Hud';
 import { ConfirmDialog, EndScreen, Instructions, MainMenu, PauseMenu } from './screens';
+import { Airlock, ShipBackdrop } from './art';
 
 const noSub = () => () => {};
 const noSnap = () => null;
@@ -57,8 +58,9 @@ export function App() {
   return (
     <div className="app">
       <canvas ref={canvasRef} className={state.run ? 'game' : 'game hidden'} tabIndex={0} aria-label="Spaceship view" />
-      {!state.run && <div className="backdrop" aria-hidden="true" />}
+      {!state.run && <ShipBackdrop />}
       {state.run && hud && <Hud h={hud} />}
+      {state.run && <Airlock key={`${state.run.seed}-${state.run.difficulty}-${state.run.attempt}`} />}
 
       {scr.name === 'menu' && (
         <MainMenu
@@ -66,13 +68,14 @@ export function App() {
           onDifficulty={chooseDifficulty}
           onNewGame={(seed) => newGame(seed)}
           onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })}
-          onPrototype={() => dispatch({ type: 'NEW_GAME', seed: 0n, difficulty: 'easy', prototype: true })}
+          onPrototype={import.meta.env.DEV ? () => dispatch({ type: 'NEW_GAME', seed: 0n, difficulty: 'easy', prototype: true }) : undefined}
         />
       )}
       {scr.name === 'instructions' && <Instructions onBack={() => dispatch({ type: 'BACK' })} />}
       {scr.name === 'paused' && hud && (
         <PauseMenu
           seedCode={hud.seedCode}
+          hud={hud}
           onResume={() => dispatch({ type: 'RESUME' })}
           onRestart={() => dispatch({ type: 'REQUEST', action: 'restart' })}
           onMainMenu={() => dispatch({ type: 'REQUEST', action: 'mainMenu' })}
