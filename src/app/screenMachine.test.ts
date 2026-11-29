@@ -5,7 +5,7 @@ const go = (s: AppState, ...actions: AppAction[]) => actions.reduce(appReducer, 
 const NEW: AppAction = { type: 'NEW_GAME', seed: 42n, difficulty: 'hard' };
 
 const ALL_ACTIONS: AppAction[] = [
-  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'OPEN_MAP' }, { type: 'OPEN_DEBRIEF' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
+  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'OPEN_MAP' }, { type: 'OPEN_DEBRIEF' }, { type: 'OPEN_COMPUTER' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
   { type: 'REQUEST', action: 'restart' }, { type: 'REQUEST', action: 'mainMenu' }, { type: 'CONFIRM' }, { type: 'CANCEL' },
   { type: 'RESTART' }, { type: 'MAIN_MENU' }, { type: 'RUN_ENDED', outcome: 'escaped' }, { type: 'RUN_ENDED', outcome: 'stranded' },
 ];
@@ -50,6 +50,17 @@ describe('app state machine', () => {
       expect(go(d, { type: 'MAIN_MENU' })).toEqual(initialAppState);
       expect(go(d, { ...NEW, seed: 7n }).run!.seed).toBe(7n);
     }
+  });
+
+  it("the ship's computer explainer opens from the menu, How to play and the debrief, and returns to exactly that screen", () => {
+    expect(go(initialAppState, { type: 'OPEN_COMPUTER' }, { type: 'BACK' })).toEqual(initialAppState);
+    const howto = go(initialAppState, { type: 'OPEN_INSTRUCTIONS' });
+    expect(go(howto, { type: 'OPEN_COMPUTER' }, { type: 'BACK' })).toEqual(howto);
+    const d = go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'stranded' }, { type: 'OPEN_DEBRIEF' });
+    const c = go(d, { type: 'OPEN_COMPUTER' });
+    expect(c.screen.name).toBe('computer');
+    expect(c.run).toEqual(d.run);
+    expect(go(c, { type: 'BACK' })).toEqual(d); // back to the same debrief (and its result screen behind it)
   });
 
   it('pause stops the simulation; resume restarts it with the same run', () => {
@@ -107,17 +118,19 @@ describe('app state machine', () => {
       go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'stranded' }),
       go(initialAppState, NEW, { type: 'OPEN_MAP' }),
       go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'stranded' }, { type: 'OPEN_DEBRIEF' }),
+      go(initialAppState, { type: 'OPEN_COMPUTER' }),
     ];
     const allowed: Record<string, string[]> = {
-      menu: ['NEW_GAME', 'OPEN_INSTRUCTIONS'],
-      instructions: ['BACK'],
+      menu: ['NEW_GAME', 'OPEN_INSTRUCTIONS', 'OPEN_COMPUTER'],
+      instructions: ['BACK', 'OPEN_COMPUTER'],
+      computer: ['BACK'],
       playing: ['PAUSE', 'REQUEST', 'RUN_ENDED', 'OPEN_MAP'],
       paused: ['RESUME', 'REQUEST', 'OPEN_INSTRUCTIONS', 'OPEN_MAP'],
       map: ['BACK'],
       confirm: ['CANCEL', 'CONFIRM'],
       victory: ['RESTART', 'NEW_GAME', 'MAIN_MENU', 'OPEN_DEBRIEF'],
       gameover: ['RESTART', 'NEW_GAME', 'MAIN_MENU', 'OPEN_DEBRIEF'],
-      debrief: ['BACK', 'RESTART', 'NEW_GAME', 'MAIN_MENU'],
+      debrief: ['BACK', 'RESTART', 'NEW_GAME', 'MAIN_MENU', 'OPEN_COMPUTER'],
     };
     for (const s of states) {
       for (const a of ALL_ACTIONS) {

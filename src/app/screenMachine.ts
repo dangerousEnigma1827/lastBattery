@@ -23,7 +23,9 @@ export type Screen =
   | { readonly name: 'confirm'; readonly action: ConfirmAction; readonly back: 'playing' | 'paused' }
   | { readonly name: 'victory' }
   | { readonly name: 'gameover' }
-  | { readonly name: 'debrief'; readonly back: 'victory' | 'gameover' };
+  | { readonly name: 'debrief'; readonly back: 'victory' | 'gameover' }
+  /** "How the ship's computer thinks"; returns to exactly the screen it was opened from. */
+  | { readonly name: 'computer'; readonly back: Screen };
 
 export interface AppState {
   readonly screen: Screen;
@@ -36,6 +38,7 @@ export type AppAction =
   | { readonly type: 'OPEN_INSTRUCTIONS' }
   | { readonly type: 'OPEN_MAP' }
   | { readonly type: 'OPEN_DEBRIEF' }
+  | { readonly type: 'OPEN_COMPUTER' }
   | { readonly type: 'BACK' }
   | { readonly type: 'PAUSE' }
   | { readonly type: 'RESUME' }
@@ -61,9 +64,14 @@ export function appReducer(s: AppState, a: AppAction): AppState {
     case 'menu':
       if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: newRun(a) };
       if (a.type === 'OPEN_INSTRUCTIONS') return { ...s, screen: { name: 'instructions', back: 'menu' } };
+      if (a.type === 'OPEN_COMPUTER') return { ...s, screen: { name: 'computer', back: scr } };
       return s;
     case 'instructions':
       if (a.type === 'BACK') return { ...s, screen: { name: scr.back } };
+      if (a.type === 'OPEN_COMPUTER') return { ...s, screen: { name: 'computer', back: scr } };
+      return s;
+    case 'computer':
+      if (a.type === 'BACK') return { ...s, screen: scr.back };
       return s;
     case 'playing':
       if (a.type === 'PAUSE') return { ...s, screen: { name: 'paused' } };
@@ -93,6 +101,7 @@ export function appReducer(s: AppState, a: AppAction): AppState {
       return s;
     case 'debrief':
       if (a.type === 'BACK') return { ...s, screen: { name: scr.back } };
+      if (a.type === 'OPEN_COMPUTER') return { ...s, screen: { name: 'computer', back: scr } };
       if (a.type === 'RESTART') return restart(s);
       if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: newRun(a) };
       if (a.type === 'MAIN_MENU') return toMenu();

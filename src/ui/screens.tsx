@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { ConfirmAction } from '../app/screenMachine';
 import { parseSeed } from '../core/rng';
 import type { HudSnapshot } from '../game/hud';
@@ -67,6 +67,7 @@ export function MainMenu(props: {
   onDifficulty(d: Difficulty): void;
   onNewGame(seed?: bigint): void;
   onInstructions(): void;
+  onComputer?(): void;
   onPrototype?(): void;
 }) {
   const ref = useModal<HTMLDivElement>();
@@ -83,13 +84,18 @@ export function MainMenu(props: {
       <div className="menu-scrim" aria-hidden="true" />
       <div className="menu-col">
         <div id={titleId}><Logo /></div>
-        <p className="menu-tag">The ship is going dark. Your suit holds the last charged battery. Save who you can, then make it to the escape pod.</p>
+        <p className="menu-tag">The ship is going dark and your suit holds its last charged battery. Save who you can, then reach the escape pod.</p>
         <DifficultySwitch value={props.difficulty} onChange={props.onDifficulty} />
         <div className="menu-actions">
           <Btn kind="primary" size="big" data-autofocus onClick={() => props.onNewGame()}>New game</Btn>
-          <Btn onClick={props.onInstructions}>How to play</Btn>
+          <div className="menu-pair">
+            <Btn onClick={props.onInstructions}>How to play</Btn>
+            {props.onComputer && <Btn onClick={props.onComputer}><Icon name="bolt" />Ship's computer</Btn>}
+          </div>
         </div>
-        <details className="seed">
+        <p className="menu-dp"><b>A Dynamic Programming game:</b> the ship's computer solves every map exactly, then replays your route against the best one.</p>
+        <div className="menu-foot">
+          <details className="seed">
           <summary>Play a specific map</summary>
           <div className="seed-row">
             <input
@@ -104,8 +110,9 @@ export function MainMenu(props: {
             <Btn onClick={playSeed}>Play</Btn>
           </div>
           {seedError && <p className="error" role="alert">That isn't a map code. Codes look like LB-2LJGTN9A21MVG.</p>}
-        </details>
-        {props.onPrototype && <button className="text-link" onClick={props.onPrototype}>Open the visual prototype room</button>}
+          </details>
+          {props.onPrototype && <button className="text-link" onClick={props.onPrototype}>Prototype room</button>}
+        </div>
       </div>
     </div>
   );
@@ -165,7 +172,7 @@ function PodArt() {
   );
 }
 
-export function Instructions({ onBack }: { onBack(): void }) {
+export function Instructions({ onBack, onComputer }: { onBack(): void; onComputer?(): void }) {
   const ref = useModal<HTMLDivElement>(onBack);
   const titleId = useId();
   return (
@@ -205,6 +212,13 @@ export function Instructions({ onBack }: { onBack(): void }) {
             <figcaption><h3>Launch the escape pod</h3><p>Reach the escape pod and press <Keycap wide>Enter</Keycap> at its console. If the pod falls out of reach you can still save crew, but the run ends when your battery runs out.</p></figcaption>
           </figure>
         </div>
+        {onComputer && (
+          <div className="howto-dp">
+            <Icon name="bolt" />
+            <p><b>The ship's computer</b> works out the best possible result for every map with Dynamic Programming. After each run, the debrief shows where your route and its route split.</p>
+            <Btn onClick={onComputer}>How it thinks</Btn>
+          </div>
+        )}
         <footer className="howto-keys">
           <span><Keycap wide>Enter</Keycap> Rescue or launch</span>
           <span><Keycap wide>Esc</Keycap><Keycap>P</Keycap> Pause</span>
@@ -345,8 +359,22 @@ function EndArt({ won }: { won: boolean }) {
   );
 }
 
-export function EndScreen(props: { outcome: 'victory' | 'gameover'; stats: EndStats; onRestart(): void; onNewGame(): void; onMainMenu(): void; onDebrief?(): void }) {
+/** Seconds the result screen shows before the debrief opens by itself. */
+export const AUTO_DEBRIEF_SECONDS = 4;
+
+export function EndScreen(props: {
+  outcome: 'victory' | 'gameover'; stats: EndStats; onRestart(): void; onNewGame(): void; onMainMenu(): void;
+  onDebrief?(): void; autoDebrief?: boolean; onAutoDebrief?(): void;
+}) {
   const ref = useModal<HTMLDivElement>();
+  const [left, setLeft] = useState(AUTO_DEBRIEF_SECONDS);
+  const auto = props.autoDebrief && props.onAutoDebrief;
+  useEffect(() => {
+    if (!auto) return;
+    const id = setInterval(() => setLeft((n) => n - 1), 1000);
+    return () => clearInterval(id);
+  }, [auto]);
+  useEffect(() => { if (auto && left <= 0) props.onAutoDebrief!(); }, [auto, left]); // eslint-disable-line react-hooks/exhaustive-deps
   const { hud: h, bestRescued, bestRemaining } = props.stats;
   const won = props.outcome === 'victory';
   const optimal = won && h.rescued === bestRescued && h.battery === bestRemaining;
@@ -375,9 +403,11 @@ export function EndScreen(props: { outcome: 'victory' | 'gameover'; stats: EndSt
           </p>
         </div>
         {props.onDebrief && (
-          <button className="debrief-cta" data-autofocus onClick={props.onDebrief}>
-            <span className="cta-title"><Icon name="bolt" />Debrief</span>
-            <span className="cta-text">Replay your route against the best one and see which decisions cost you.</span>
+          <button className={`debrief-cta${auto ? ' counting' : ''}`} data-autofocus onClick={auto ? props.onAutoDebrief : props.onDebrief}
+            style={auto ? ({ '--auto': `${AUTO_DEBRIEF_SECONDS}s` } as React.CSSProperties) : undefined}>
+            <span className="cta-title"><Icon name="bolt" />Debrief{auto && <span className="cta-count" aria-live="polite">opens in {Math.max(0, left)} s</span>}</span>
+            <span className="cta-text">The ship's computer replays your route against the best one and shows which decisions cost you.</span>
+            {auto && <span className="cta-bar" aria-hidden="true" />}
           </button>
         )}
         <div className="end-actions">

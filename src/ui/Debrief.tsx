@@ -24,7 +24,7 @@ export function Stars({ n }: { n: 0 | 1 | 2 | 3 }) {
   );
 }
 
-export function Debrief(props: { session: GameSession; onBack(): void; onRestart(): void; onNewGame(): void; onMainMenu(): void }) {
+export function Debrief(props: { session: GameSession; onBack(): void; onRestart(): void; onNewGame(): void; onMainMenu(): void; onComputer?(): void }) {
   const { session } = props;
   const m = session.map;
   const ref = useModal<HTMLDivElement>(props.onBack);
@@ -50,9 +50,11 @@ export function Debrief(props: { session: GameSession; onBack(): void; onRestart
   tRef.current = t;
 
   // One orchestrated moment: the replay starts by itself shortly after the debrief opens.
+  // ...unless the player has already taken control of the replay.
+  const touched = useRef(false);
   useEffect(() => {
     if (reducedMotion()) return;
-    const id = setTimeout(() => setPlaying(true), 700);
+    const id = setTimeout(() => { if (!touched.current) setPlaying(true); }, 700);
     return () => clearTimeout(id);
   }, []);
   useEffect(() => {
@@ -73,8 +75,8 @@ export function Debrief(props: { session: GameSession; onBack(): void; onRestart
     return () => cancelAnimationFrame(raf);
   }, [playing, N]);
 
-  const seek = useCallback((k: number) => { setPlaying(false); setT(Math.max(0, Math.min(N, k))); }, [N]);
-  const toggle = () => { if (tRef.current >= N) setT(0); setPlaying((p) => !p); };
+  const seek = useCallback((k: number) => { touched.current = true; setPlaying(false); setT(Math.max(0, Math.min(N, k))); }, [N]);
+  const toggle = () => { touched.current = true; if (tRef.current >= N) setT(0); setPlaying((p) => !p); };
   const onKey = (e: React.KeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
     if (e.code === 'ArrowRight') { e.preventDefault(); seek(Math.floor(t) + 1); }
@@ -143,7 +145,7 @@ export function Debrief(props: { session: GameSession; onBack(): void; onRestart
           </tbody>
         </table>
         {ins.filter((i) => i.kind === 'dp').map((i) => (
-          <p key={i.text} className="db-dp"><Icon name="bolt" />{i.text}</p>
+          <p key={i.text} className="db-dp"><Icon name="bolt" /><span>{i.text}{props.onComputer && <> <button className="ins-link dp-link" onClick={props.onComputer}>How does it know?</button></>}</span></p>
         ))}
         <div className="db-bottom">
           <ol className="db-insights" aria-label="What the ship's computer found">

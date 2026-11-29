@@ -10,6 +10,10 @@ import { ConfirmDialog, EndScreen, Instructions, MainMenu, PauseMenu } from './s
 import { Airlock, ShipBackdrop } from './art';
 import { ShipMap } from './ShipMap';
 import { Debrief } from './Debrief';
+import { ShipsComputer } from './Computer';
+
+/** One finished run = one automatic debrief (so "Back" to the result screen doesn't bounce). */
+const runKey = (r: RunConfig | null) => (r ? `${r.seed}|${r.difficulty}|${r.attempt}` : '');
 
 const noSub = () => () => {};
 const noSnap = () => null;
@@ -35,6 +39,7 @@ export function App() {
     return () => c.destroy();
   }, []);
 
+  const debriefSeen = useRef(new Set<string>());
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -71,10 +76,12 @@ export function App() {
           onDifficulty={chooseDifficulty}
           onNewGame={(seed) => newGame(seed)}
           onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })}
+          onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })}
           onPrototype={import.meta.env.DEV ? () => dispatch({ type: 'NEW_GAME', seed: 0n, difficulty: 'easy', prototype: true }) : undefined}
         />
       )}
-      {scr.name === 'instructions' && <Instructions onBack={() => dispatch({ type: 'BACK' })} />}
+      {scr.name === 'instructions' && <Instructions onBack={() => dispatch({ type: 'BACK' })} onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })} />}
+      {scr.name === 'computer' && <ShipsComputer onBack={() => dispatch({ type: 'BACK' })} />}
       {scr.name === 'paused' && hud && (
         <PauseMenu
           seedCode={hud.seedCode}
@@ -98,6 +105,8 @@ export function App() {
           onNewGame={() => newGame(newSeed(), state.run!.difficulty)}
           onMainMenu={() => dispatch({ type: 'MAIN_MENU' })}
           onDebrief={state.run?.prototype ? undefined : () => dispatch({ type: 'OPEN_DEBRIEF' })}
+          autoDebrief={!state.run?.prototype && !debriefSeen.current.has(runKey(state.run))}
+          onAutoDebrief={() => { debriefSeen.current.add(runKey(state.run)); dispatch({ type: 'OPEN_DEBRIEF' }); }}
         />
       )}
       {scr.name === 'debrief' && session && (
@@ -107,6 +116,7 @@ export function App() {
           onRestart={() => dispatch({ type: 'RESTART' })}
           onNewGame={() => newGame(newSeed(), state.run!.difficulty)}
           onMainMenu={() => dispatch({ type: 'MAIN_MENU' })}
+          onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })}
         />
       )}
     </div>

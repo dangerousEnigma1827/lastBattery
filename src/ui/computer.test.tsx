@@ -1,0 +1,42 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { bruteForceBest } from '../core/testing/helpers';
+import { EXAMPLE_MAP, exampleFacts } from '../core/example';
+import { initialState, step } from '../core/rules';
+import { ShipsComputer } from './Computer';
+
+describe("ship's computer explainer: every number comes from the solver", () => {
+  const f = exampleFacts();
+
+  it('the example teaches what it claims: going to the nearest crew first lowers the best result', () => {
+    expect(f.best.rescued).toBe(3);
+    expect(f.atStart.rescued).toBe(f.best.rescued);
+    expect(f.afterMedbay!.rescued).toBeLessThan(f.atStart.rescued);
+    expect(f.afterBestFirst!.rescued).toBe(f.atStart.rescued);
+    // Independent check with the rules-only exhaustive search.
+    const s0 = initialState(EXAMPLE_MAP);
+    const med = step(EXAMPLE_MAP, s0, { kind: 'enter', to: 1 });
+    expect(med.ok && bruteForceBest(EXAMPLE_MAP, med.state)!.rescued).toBe(f.afterMedbay!.rescued);
+    expect(bruteForceBest(EXAMPLE_MAP)!.rescued).toBe(f.best.rescued);
+    // "No longer enough battery to collect the Laboratory pair and still reach the pod."
+    if (med.ok) {
+      let s = med.state;
+      for (const a of [{ kind: 'enter', to: 0 }, { kind: 'enter', to: 2 }, { kind: 'rescue', astronaut: 1 }, { kind: 'rescue', astronaut: 2 }] as const) {
+        const r = step(EXAMPLE_MAP, s, a); expect(r.ok).toBe(true); if (r.ok) s = r.state;
+      }
+      expect(s.battery).toBeLessThan(3); // Lab -> Cryo -> Medbay -> Pod needs 3 entries
+    }
+  });
+
+  it('renders the computed numbers', () => {
+    const html = renderToStaticMarkup(<ShipsComputer onBack={() => {}} />).replace(/<!-- -->/g, '');
+    expect(html).toContain(`<b>${f.exp.statesReached}</b>`);
+    expect(html).toContain(`<b>${f.best.rescued} rescued</b>`);
+    expect(html).toContain(`drops to <b>${f.afterMedbay!.rescued}</b>`);
+    expect(html).toContain(`Escaping alone would cost ${f.podNobody}`);
+    // The table has one row per reachable canonical rescue set and highlights the answer cell.
+    expect((html.match(/class="answer"/g) ?? []).length).toBe(1);
+    expect(html).toContain('Dynamic Programming');
+    expect(html).toContain('optimal substructure');
+  });
+});
