@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { audio } from '../audio/engine';
 import { debrief, insights, type Insight } from '../core/debrief';
 import { roomLabel } from '../game/hud';
 import type { GameSession } from '../game/session';
@@ -19,7 +20,7 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
 export function Stars({ n }: { n: 0 | 1 | 2 | 3 }) {
   return (
     <span className="stars" role="img" aria-label={`${n} of 3 stars`} title="1 star: escaped. 2: within one rescue of the best. 3: the best possible result.">
-      {[1, 2, 3].map((i) => <Icon key={i} name="star" className={i <= n ? 'star on' : 'star'} />)}
+      {[1, 2, 3].map((i) => <span key={i} className={i <= n ? 'star-slot on' : 'star-slot'} style={{ '--i': i - 1 } as React.CSSProperties}><Icon name="star" className={i <= n ? 'star on' : 'star'} /></span>)}
     </span>
   );
 }
@@ -85,6 +86,25 @@ export function Debrief(props: { session: GameSession; onBack(): void; onRestart
     else if (e.code === 'End') { e.preventDefault(); seek(N); }
     else if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); toggle(); }
   };
+
+  // Stars are awarded one by one as the debrief opens (sound and a small pop each).
+  useEffect(() => {
+    const ids = Array.from({ length: d.stars }, (_, i) => window.setTimeout(() => audio.play('star', { pitch: 1 + i * 0.12 }), 950 + i * 280));
+    return () => ids.forEach(clearTimeout);
+  }, [d.stars]);
+  // Each replay step ticks, higher with more battery left; a decision that cost rescues sounds low.
+  const costlySteps = useMemo(() => new Set(d.costly.map((c) => c.index)), [d]);
+  const lastStep = useRef(0);
+  const kNow = Math.max(0, Math.min(N, Math.floor(t)));
+  useEffect(() => {
+    if (kNow === lastStep.current) return;
+    lastStep.current = kNow;
+    if (costlySteps.has(kNow)) audio.play('costly');
+    else {
+      const st = d.you.steps[Math.min(kNow, d.you.steps.length - 1)]!.state;
+      audio.play('replayStep', { pitch: 0.8 + 0.6 * (st.battery / m.logical.battery) });
+    }
+  }, [kNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const base = useChartBase(m);
   const frameRef = useRef<ChartFrame | null>(null);
@@ -166,4 +186,25 @@ export function Debrief(props: { session: GameSession; onBack(): void; onRestart
       </div>
     </div>
   );
+}
+
+/**
+ * If a run's action log can't be replayed (it never happens in normal play), show a clear message
+ * instead of a blank screen: the result screen and the rest of the game stay usable.
+ */
+export class DebriefBoundary extends Component<{ children: ReactNode; onBack(): void }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="screen dim" role="alertdialog" aria-modal="true" aria-labelledby="db-fail">
+        <div className="plate confirm">
+          <header className="plate-head"><h2 id="db-fail"><Icon name="warning" className="confirm-icon" />Debrief unavailable</h2></header>
+          <p className="confirm-body">The ship's computer couldn't replay this run, so it won't show an analysis it can't stand behind.</p>
+          <div className="confirm-actions"><Btn kind="primary" data-autofocus onClick={this.props.onBack}>Back</Btn></div>
+        </div>
+      </div>
+    );
+  }
 }

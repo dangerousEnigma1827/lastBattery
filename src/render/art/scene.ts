@@ -42,6 +42,8 @@ export interface IllustratedOptions {
   readonly floaters: readonly Floater[];
   /** Visible map-space rectangle (px) for culling. */
   readonly view: { x0: number; y0: number; x1: number; y1: number };
+  /** Called when a door starts opening (true) or closing (false) as the player comes and goes. */
+  readonly onDoor?: (opening: boolean) => void;
 }
 
 const RESCUE_ANIM = 0.9; // seconds
@@ -49,6 +51,7 @@ const RESCUE_ANIM = 0.9; // seconds
 export class IllustratedRenderer {
   private cache: Cached | null = null;
   private readonly doorOpen = new Map<number, number>();
+  private readonly doorTarget = new Map<number, number>();
   private walkPhase = 0;
   private walkBlend = 0;
   private readonly rescuedAt = new Map<number, number>();
@@ -125,6 +128,8 @@ export class IllustratedRenderer {
       const cx = dg.x0 + (dg.vertical ? s / 2 : s), cy = dg.vertical ? dg.y0 + s : dg.y0 + s / 2;
       const near = Math.hypot(sess.pos.x * k - cx, sess.pos.y * k - cy) < 2.6 * s;
       const target = near && !isLocked ? 1 : 0;
+      if (o.onDoor && this.doorTarget.get(dg.door.id) !== undefined && this.doorTarget.get(dg.door.id) !== target && o.dt > 0) o.onDoor(target === 1);
+      this.doorTarget.set(dg.door.id, target);
       const cur = this.doorOpen.get(dg.door.id) ?? 0;
       const next = cur + (target - cur) * (1 - Math.exp(-10 * o.dt));
       this.doorOpen.set(dg.door.id, next);

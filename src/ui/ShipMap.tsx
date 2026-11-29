@@ -1,4 +1,5 @@
-import { useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { audio } from '../audio/engine';
 import { adjacency, bfsDistances } from '../core/graph';
 import { roomLabel } from '../game/hud';
 import type { GameSession } from '../game/session';
@@ -86,6 +87,11 @@ export function ShipMap({ session, onClose }: { session: GameSession; onClose():
   const base = useChartBase(m);
   const frameRef = useRef<ChartFrame | null>(null);
   const caption = roomCaption(m, facts, selected);
+  // Sound only on real changes (compare with the previous value: safe under StrictMode re-mounts).
+  const prevSel = useRef(selected);
+  useEffect(() => { if (prevSel.current !== selected) audio.play('mapTick'); prevSel.current = selected; }, [selected]);
+  const prevZoom = useRef(zoom);
+  useEffect(() => { if (prevZoom.current !== zoom) audio.play('toggle', { pitch: 0.8 + zoom * 0.15 }); prevZoom.current = zoom; }, [zoom]);
   const accent = themeFor(m.logical.rooms[selected]!.type).accent;
 
   const onKey = (e: React.KeyboardEvent) => {

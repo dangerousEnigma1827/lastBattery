@@ -60,6 +60,7 @@ export function BatteryMeter({ h }: { h: HudSnapshot }) {
 export function CrewManifest({ h }: { h: HudSnapshot }) {
   return (
     <section className="hud-crew" aria-label="Crew">
+      <span key={h.rescued} className={h.rescued ? 'crew-flash' : ''} aria-hidden="true" />
       <div className="crew-count">
         <span className="crew-num" data-testid="rescued">{h.rescued}</span>
         <span className="crew-of">/{h.total}</span>
@@ -78,7 +79,7 @@ function RoomSign({ h }: { h: HudSnapshot }) {
   const accent = h.inCorridor ? '#8f949b' : themeFor(h.roomType).accent;
   return (
     <section className={`hud-sign${h.podLost ? ' alarm' : ''}${h.inCorridor ? ' corridor' : ''}`} style={{ '--accent': accent } as CSSProperties} aria-label="Location">
-      <div className="sign-plate" data-testid="room">{h.roomName}</div>
+      <div key={h.roomName} className="sign-plate" data-testid="room">{h.roomName}</div>
       <div className="sign-goal" data-testid="objective">
         {h.podLost && <Icon name="warning" />}{h.objective}
       </div>
@@ -89,6 +90,7 @@ function RoomSign({ h }: { h: HudSnapshot }) {
 export function Hud({ h, session, onOpenMap }: { h: HudSnapshot; session?: GameSession | null; onOpenMap?(): void }) {
   return (
     <div className="hud" data-testid="hud">
+      {h.status === 'playing' && (h.podLost || (h.battery <= 1 && h.lowBattery)) && <div className="hud-critical" aria-hidden="true" />}
       <div className="hud-top">
         <BatteryMeter h={h} />
         <RoomSign h={h} />

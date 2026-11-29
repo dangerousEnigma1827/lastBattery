@@ -9,7 +9,7 @@ import { Hud } from './Hud';
 import { ConfirmDialog, EndScreen, Instructions, MainMenu, PauseMenu } from './screens';
 import { Airlock, ShipBackdrop } from './art';
 import { ShipMap } from './ShipMap';
-import { Debrief } from './Debrief';
+import { Debrief, DebriefBoundary } from './Debrief';
 import { ShipsComputer } from './Computer';
 import { SoundSettings } from './SoundSettings';
 import { audio } from '../audio/engine';
@@ -42,6 +42,40 @@ export function App() {
   }, []);
 
   const debriefSeen = useRef(new Set<string>());
+
+  // Screen changes are sound cues; the ambience follows where the player is.
+  const prevScreen = useRef(state.screen.name);
+  const prevAttempt = useRef<string | null>(null);
+  useEffect(() => {
+    const from = prevScreen.current, to = state.screen.name;
+    prevScreen.current = to;
+    const key = state.run ? `${state.run.seed}|${state.run.attempt}|${state.run.difficulty}` : null;
+    const newRun = key !== null && key !== prevAttempt.current;
+    prevAttempt.current = key;
+    audio.setAmbience(['playing', 'paused', 'map', 'confirm'].includes(to) || (to === 'sound' && state.run && from === 'paused') ? 'ship' : 'menu');
+    if (from === to) return;
+    if (to === 'playing' && newRun) audio.play('missionStart');
+    else if (to === 'paused' && from === 'playing') audio.play('pause');
+    else if (to === 'playing' && (from === 'paused' || from === 'confirm')) audio.play('resume');
+    else if (to === 'map' || to === 'computer') audio.play('terminalOn');
+    else if (from === 'map' || from === 'computer') audio.play('terminalOff');
+    else if (to === 'victory') audio.play('victory');
+    else if (to === 'gameover') audio.play('defeat');
+    else if (to === 'debrief') audio.play('debriefOpen');
+  }, [state.screen.name, state.run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Interface sounds: a soft tick when focus or the pointer reaches a control, a click when used.
+  useEffect(() => {
+    let lastHover: Element | null = null;
+    const control = (t: EventTarget | null) => (t instanceof Element ? t.closest('button, [role="switch"], summary, input[type="radio"], input[type="range"]') : null);
+    const onFocus = (e: FocusEvent) => { const c = control(e.target); if (c && c.matches(':focus-visible')) audio.play('uiMove'); };
+    const onOver = (e: PointerEvent) => { const c = control(e.target); if (c && c !== lastHover && !(c as HTMLButtonElement).disabled) audio.play('uiMove'); lastHover = c; };
+    const onClick = (e: MouseEvent) => { const c = control(e.target); if (c && !c.closest('[data-quiet]')) audio.play('uiSelect'); };
+    addEventListener('focusin', onFocus);
+    addEventListener('pointerover', onOver);
+    addEventListener('click', onClick, true);
+    return () => { removeEventListener('focusin', onFocus); removeEventListener('pointerover', onOver); removeEventListener('click', onClick, true); };
+  }, []);
 
   // Audio may only start after a user gesture (browser autoplay rules): unlock on the first one.
   useEffect(() => {
@@ -123,6 +157,7 @@ export function App() {
         />
       )}
       {scr.name === 'debrief' && session && (
+        <DebriefBoundary onBack={() => dispatch({ type: 'BACK' })}>
         <Debrief
           session={session}
           onBack={() => dispatch({ type: 'BACK' })}
@@ -131,6 +166,7 @@ export function App() {
           onMainMenu={() => dispatch({ type: 'MAIN_MENU' })}
           onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })}
         />
+        </DebriefBoundary>
       )}
     </div>
   );

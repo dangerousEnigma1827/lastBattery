@@ -115,6 +115,18 @@ export const SOUNDS = {
     for (const [i, n] of [0, 4, 7, 12].entries()) tone(ctx, out, t, { f: NOTE(n + 12), type: 'triangle', dur: 1.1, gain: 0.07 - i * 0.008, at: 0.55 + i * 0.05, attack: 0.008 });
     return 1.8;
   } },
+  // Milestones: stepping into the escape pod room, and rescuing the last astronaut aboard.
+  podReady: { bus: 'sfx', play(ctx, out, t) {
+    tone(ctx, out, t, { f: NOTE(16), type: 'triangle', dur: 0.12, gain: 0.07 });
+    tone(ctx, out, t, { f: NOTE(12), type: 'triangle', dur: 0.16, gain: 0.07, at: 0.08 });
+    for (const [i, n] of [7, 12, 19].entries()) tone(ctx, out, t, { f: NOTE(n + 12), type: 'sine', dur: 0.7, gain: 0.05, at: 0.3 + i * 0.09, attack: 0.02 });
+    return 1.25;
+  } },
+  allSaved: { bus: 'sfx', play(ctx, out, t) {
+    for (const [d, g] of [[-9, 0.03], [0, 0.04], [7, 0.03]] as const) tone(ctx, out, t, { f: 330, to: 1320, type: 'sine', dur: 0.62, gain: g, detune: d * 10, attack: 0.15 });
+    for (const [i, n] of [0, 4, 7, 12, 16, 19, 24].entries()) tone(ctx, out, t, { f: NOTE(n + 12), type: 'triangle', dur: 1.3, gain: 0.055, at: 0.55 + i * 0.07 });
+    return 2.3;
+  } },
   denied: { bus: 'sfx', play(ctx, out, t) {
     tone(ctx, out, t, { f: 147, type: 'square', dur: 0.16, gain: 0.035 });
     tone(ctx, out, t, { f: 139, type: 'square', dur: 0.16, gain: 0.035, at: 0.0 });

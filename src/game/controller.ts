@@ -6,6 +6,8 @@ import type { RunConfig } from '../app/screenMachine';
 import { generateMap } from '../gen/generate';
 import { CELL } from '../gen/geometry';
 import { makePrototypeMap } from '../gen/prototype';
+import { GameAudio } from '../audio/gameAudio';
+import { audio } from '../audio/engine';
 import { LOW_WALL_H, WALL_H } from '../render/art/palette';
 import { IllustratedRenderer } from '../render/art/scene';
 import { drawDynamic, drawStatic, type Floater } from '../render/greybox';
@@ -37,6 +39,7 @@ export class GameController {
   private art: IllustratedRenderer | null = null;
   /** 'illustrated' = Phase 5 renderer; 'greybox' = Phase 3 renderer. */
   renderer: 'greybox' | 'illustrated' = 'illustrated';
+  private readonly sound = new GameAudio();
   /** Extra zoom-out (<= 1) so a whole room fits the usable view; smoothed between rooms. */
   private zoom = 1;
   private run: RunConfig | null = null;
@@ -81,6 +84,7 @@ export class GameController {
     this.session = new GameSession(run.prototype ? makePrototypeMap() : generateMap(run.seed, run.difficulty));
     this.art = run.prototype || this.renderer === 'illustrated' ? new IllustratedRenderer(this.session) : null;
     this.floaters.length = 0;
+    this.sound.reset();
     this.staticLayer = null;
     this.accumulator = 0;
     this.endCountdown = null;
@@ -232,15 +236,17 @@ export class GameController {
       this.accumulator += dt;
       while (this.accumulator >= TICK) {
         const events = s.tick({ dir: this.input.direction(), dir2: this.input.secondary(), interact: this.input.takeInteract() });
+        this.sound.events(events, s);
         for (const e of events) {
           if (e.kind === 'entered' || e.kind === 'rescued') {
             const kind = e.kind === 'entered' ? 'move' : 'rescue';
             this.deduction = { id: (this.deduction?.id ?? 0) + 1, kind };
-            this.floaters.push({ x: s.pos.x, y: s.pos.y, text: kind === 'move' ? '−1 room' : '−1 rescue', color: kind === 'move' ? '#93c5fd' : '#fcd34d', age: 0 });
+            this.floaters.push({ x: s.pos.x, y: s.pos.y, text: kind === 'move' ? '−1 room' : '−1 rescue', color: kind === 'move' ? '#ffcf73' : '#8ff0bd', age: 0 });
           }
         }
         this.accumulator -= TICK;
       }
+      this.sound.frame(s, dt);
       for (const f of this.floaters) f.age += dt;
       while (this.floaters.length && this.floaters[0]!.age > 1.2) this.floaters.shift();
       if (s.status !== 'playing' && !this.endFired) {
@@ -273,6 +279,7 @@ export class GameController {
       ctx.scale(z, z);
       this.art.draw(ctx, {
         cellPx: px, time: this.elapsed, dt: this.running ? dt : 0, alpha, floaters: this.floaters,
+        onDoor: (opening) => audio.play(opening ? 'doorOpen' : 'doorClose'),
         view: { x0: -ox / z, y0: -oy / z, x1: (innerWidth - ox) / z, y1: (innerHeight - oy) / z },
       });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
