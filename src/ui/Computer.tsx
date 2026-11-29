@@ -98,7 +98,7 @@ export function ShipsComputer({ onBack }: { onBack(): void }) {
                 (breadth-first): the first time it reaches a state is the cheapest way there.</p>
             </li>
             <li>
-              <h3>It remembers every answer: the table below</h3>
+              <h3>It remembers every answer in a table</h3>
               <p>Each cell is the least battery spent to stand in that room having rescued that crew. Every cell is filled once, from a cell one battery cheaper. Reusing
                 answers instead of recomputing them is what makes it Dynamic Programming.</p>
             </li>
