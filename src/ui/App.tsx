@@ -62,7 +62,7 @@ export function App() {
     <div className="app">
       <canvas ref={canvasRef} className={state.run ? 'game' : 'game hidden'} tabIndex={0} aria-label="Spaceship view" />
       {!state.run && <ShipBackdrop />}
-      {state.run && hud && <Hud h={hud} />}
+      {state.run && hud && <Hud h={hud} session={session} onOpenMap={scr.name === 'playing' ? () => dispatch({ type: 'OPEN_MAP' }) : undefined} />}
       {state.run && <Airlock key={`${state.run.seed}-${state.run.difficulty}-${state.run.attempt}`} />}
 
       {scr.name === 'menu' && (

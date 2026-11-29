@@ -114,22 +114,23 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 /* ---------- Main menu ---------- */
 .menu-screen { place-items: safe center start; padding: 0; overflow: hidden; }
 .menu-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(23, 17, 42, 0.94) 0 30%, rgba(23, 17, 42, 0.62) 52%, rgba(23, 17, 42, 0) 78%); }
-.menu-col { position: relative; box-sizing: border-box; width: min(32rem, 100%); padding: 24px clamp(36px, 6vw, 96px); max-height: 100%; overflow-y: auto; }
+.menu-col { position: relative; box-sizing: border-box; width: min(32rem, 100%); padding: clamp(10px, 2.6vh, 24px) clamp(36px, 6vw, 96px); max-height: 100%; overflow-y: auto; }
 
 .logo { margin: 0 0 0.35em; display: grid; justify-items: start; transform: rotate(-3deg); transform-origin: left center; line-height: 0.9; font-weight: 400; }
-.logo-last { font: 400 clamp(1.8rem, 4vw, 2.6rem)/1 var(--display); color: var(--amber); margin-left: 0.2em; text-shadow: 0 3px 0 var(--steel-dk); }
+.logo-last { font: 400 clamp(1.5rem, min(4vw, 5vh), 2.6rem)/1 var(--display); color: var(--amber); margin-left: 0.2em; text-shadow: 0 3px 0 var(--steel-dk); }
 .logo-battery {
-  font: 400 clamp(3.4rem, 8vw, 6rem)/0.95 var(--display); color: var(--hull);
+  font: 400 clamp(2.8rem, min(8vw, 10.5vh), 6rem)/0.95 var(--display); color: var(--hull);
   text-shadow: 0 3px 0 var(--hull-sh), 0 6px 0 var(--steel), 0 9px 0 var(--steel-dk), 0 14px 18px rgba(0, 0, 0, 0.45);
 }
-.logo-cell { display: flex; align-items: center; gap: 4px; margin: 0.7em 0 0 0.25em; padding: 5px; background: var(--steel-dk); border: 3px solid var(--hull-sh); border-radius: 6px; position: relative; }
+.logo-cell { display: flex; align-items: center; gap: 4px; margin: clamp(0.3em, 1.3vh, 0.7em) 0 0 0.25em; padding: 5px; background: var(--steel-dk); border: 3px solid var(--hull-sh); border-radius: 6px; position: relative; }
 .logo-cell i { width: clamp(22px, 3vw, 30px); height: 14px; background: #3a3740; border-radius: 2px; }
 .logo-cell i.last { background: var(--red); animation: last-cell 1.8s steps(1) infinite; }
 .logo-cell b { position: absolute; right: -9px; top: 50%; width: 5px; height: 12px; margin-top: -6px; background: var(--hull-sh); border-radius: 0 2px 2px 0; }
 @keyframes last-cell { 0%, 70% { background: var(--red); box-shadow: 0 0 10px rgba(214, 69, 69, 0.8); } 71%, 100% { background: #5a2a2a; box-shadow: none; } }
 
-.menu-tag { margin: 1.4em 0 1.5em; max-width: 30em; font-size: 1.02rem; line-height: 1.5; color: #d9d0c0; font-weight: 650; }
-.menu-actions { display: grid; gap: 12px; margin: 1.3em 0 1em; }
+.menu-tag { margin: clamp(0.6em, 2.4vh, 1.4em) 0 clamp(0.7em, 2.6vh, 1.5em); max-width: 30em; font-size: 1.02rem; line-height: 1.5; color: #d9d0c0; font-weight: 650; }
+.menu-actions { display: grid; gap: clamp(8px, 1.6vh, 12px); margin: clamp(0.6em, 2.2vh, 1.3em) 0 clamp(0.4em, 1.6vh, 1em); }
+.menu-actions .btn.big { font-size: clamp(1.35rem, 3.6vh, 1.7rem); }
 
 .diff { border: 0; margin: 0; padding: 0; }
 .diff legend { padding: 0; margin-bottom: 0.5em; font: 400 1rem/1 var(--display); color: var(--muted-on-steel); }
@@ -141,7 +142,7 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 .diff-slot input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 .diff-slot:focus-within { outline: 3px solid var(--amber); outline-offset: -3px; }
 .diff-name { font: 400 1.15rem/1 var(--display); }
-.diff-text { margin: 0.6em 0 0; min-height: 2.8em; font-size: 0.92rem; line-height: 1.45; color: #cfc6b4; }
+.diff-text { margin: 0.5em 0 0; min-height: 2.8em; font-size: 0.92rem; line-height: 1.45; color: #cfc6b4; }
 .charge-glyph { display: inline-flex; gap: 2px; padding: 2px; border: 2px solid currentColor; border-radius: 3px; position: relative; opacity: 0.9; }
 .charge-glyph::after { content: ''; position: absolute; right: -5px; top: 3px; width: 3px; height: 6px; background: currentColor; border-radius: 0 1px 1px 0; }
 .charge-glyph i { width: 7px; height: 8px; background: transparent; border-radius: 1px; }
@@ -270,7 +271,17 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 }
 .deduction.rescue { background: var(--charge); }
 
-.hud-crew { min-width: 11em; max-width: 46vw; text-align: right; }
+.hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.hud-crew { min-width: 11em; max-width: 46vw; text-align: right; box-sizing: border-box; width: 100%; }
+.hud-minimap {
+  position: relative; display: block; width: clamp(190px, 17vw, 250px); aspect-ratio: 4 / 3; padding: 4px; border: 0; cursor: pointer; pointer-events: auto;
+  background: var(--steel-dk); border-radius: 4px; box-shadow: inset 0 0 0 2px #3f3b46, 0 3px 0 #141119; transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.hud-minimap:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 2px var(--amber), 0 4px 0 #141119; }
+.minimap-screen { display: block; width: 100%; height: 100%; border-radius: 2px; }
+.minimap-tag { position: absolute; left: 8px; bottom: 7px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 2px; border-radius: 3px;
+  background: rgba(8,16,18,0.8); color: #d7ebe3; font: 800 0.72rem/1.6 var(--body); }
+.minimap-tag .keycap { font-size: 0.75em; }
 .crew-count { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.15em; }
 .crew-num { font: 400 2.4em/0.9 var(--display); color: var(--charge); font-variant-numeric: tabular-nums; }
 .crew-of { font: 400 1.15em/1 var(--display); color: var(--muted-on-steel); }
@@ -483,6 +494,8 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
   .hud-battery { width: min(56vw, 250px); }
   .bp-key { display: none; }
   .hud-crew { min-width: 0; }
+  .hud-minimap { width: 120px; }
+  .minimap-tag { display: none; }
   .crew-helmets .helmet { width: 1.45em; height: 1.45em; }
   .prompt { white-space: normal; }
   .howto-grid { grid-template-columns: 1fr; }

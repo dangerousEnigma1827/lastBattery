@@ -77,3 +77,15 @@ describe('battery reserve notch', () => {
     expect(buildHud(t, 'easy', null).reserve).toBeNull();
   });
 });
+
+describe('HUD mini map', () => {
+  it('is part of the HUD whenever a session is running, and labelled for what it does', () => {
+    const m = maps[2]!;
+    const s = new GameSession(m);
+    const html = renderToStaticMarkup(<Hud h={buildHud(s, 'normal', null)} session={s} onOpenMap={() => {}} />);
+    expect(html).toContain('class="hud-minimap"');
+    expect(html).toContain('aria-label="Ship map: open the full map (M)"');
+    // Without a session (e.g. tests of the HUD alone) it is simply absent.
+    expect(renderToStaticMarkup(<Hud h={buildHud(s, 'normal', null)} />)).not.toContain('hud-minimap');
+  });
+});

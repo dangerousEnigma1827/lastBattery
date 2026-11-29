@@ -230,3 +230,57 @@ export function drawMapOverlay(ctx: CanvasRenderingContext2D, s: GameSession, f:
   ctx.beginPath(); ctx.arc(p.x, p.y, hr * (1.3 + ping * 2.4), 0, Math.PI * 2); ctx.stroke();
   drawHelmet(ctx, p.x, p.y, hr * 1.25, PLAYER_SUIT, CHART.orange);
 }
+
+/**
+ * The always-visible HUD map: the same plan, tiny, with you, the crew aboard, rooms you've entered
+ * and the escape pod. Clicking it (or M / Tab) opens the full map.
+ */
+export function MiniMap({ session, onOpen }: { session: GameSession; onOpen?(): void }) {
+  const base = useChartBase(session.map);
+  return (
+    <button className="hud-minimap" onClick={onOpen} aria-label="Ship map: open the full map (M)" tabIndex={-1}>
+      <ArtCanvas
+        className="minimap-screen"
+        animate
+        draw={(ctx, w, h, t) => {
+          const b = base(w, h);
+          ctx.drawImage(b.canvas, 0, 0, w, h);
+          drawMiniOverlay(ctx, session, b.frame, t);
+        }}
+      />
+      <span className="minimap-tag"><Keycap>M</Keycap> Map</span>
+    </button>
+  );
+}
+
+/** Mini map markers: visited rooms, crew aboard, the pod's state, you. */
+export function drawMiniOverlay(ctx: CanvasRenderingContext2D, s: GameSession, fr: ChartFrame, t: number): void {
+  const m = s.map, g = m.geometry, k = fr.s;
+  const X = (cx: number) => fr.ox + cx * k, Y = (cy: number) => fr.oy + cy * k;
+  const visited = new Set<number>([m.logical.start]);
+  for (const a of s.actions) if (a.kind === 'enter') visited.add(a.to);
+  g.rooms.forEach((r, id) => {
+    if (!visited.has(id)) return;
+    ctx.strokeStyle = 'rgba(127,240,200,0.75)'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(X(r.x) + 1, Y(r.y) + 1, r.w * k - 2, r.h * k - 2);
+  });
+  if (s.podLost) {
+    const r = g.rooms[m.logical.pod]!;
+    ctx.fillStyle = 'rgba(214,69,69,0.45)'; ctx.fillRect(X(r.x), Y(r.y), r.w * k, r.h * k);
+  }
+  const cr = Math.max(2.2, Math.min(4, k * 0.4));
+  m.logical.astronauts.forEach((a) => {
+    if (s.run.rescued & (1 << a.id)) return;
+    const p = toChart(fr, g.astronauts[a.id]!);
+    ctx.fillStyle = crewSuit(a.id).body; ctx.strokeStyle = '#0f1e20'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(p.x, p.y, cr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  });
+  const p = toChart(fr, s.pos);
+  if (!reducedMotion()) {
+    const ping = (t * 0.9) % 1;
+    ctx.strokeStyle = `rgba(255,199,102,${0.8 * (1 - ping)})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, cr + 2 + ping * 7, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = CHART.orange; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(p.x, p.y, cr + 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}

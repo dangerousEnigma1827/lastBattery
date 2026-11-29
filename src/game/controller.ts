@@ -125,10 +125,14 @@ export class GameController {
     return Math.max(34, Math.min(72, Math.round(Math.min(innerWidth / 21, innerHeight / 12.5))));
   }
   /** Screen pixels covered by the HUD at the top (measured) and bottom (footer and prompt). */
-  private insets(): { top: number; bottom: number } {
-    const hud = document.querySelector('.hud-top');
-    const top = hud ? hud.getBoundingClientRect().bottom + 8 : 140;
-    return { top: Math.min(top, innerHeight * 0.45), bottom: 52 };
+  /** Screen pixels the HUD covers: the top bar, the footer, and the mini map on the right. */
+  private insets(): { top: number; bottom: number; right: number } {
+    let top = 0;
+    for (const el of document.querySelectorAll('.hud-battery, .hud-sign, .hud-crew')) top = Math.max(top, el.getBoundingClientRect().bottom);
+    const mini = document.querySelector('.hud-minimap')?.getBoundingClientRect();
+    // The mini map only narrows the view where it sits below the top bar (on wide screens).
+    const right = mini && mini.width > 0 && innerWidth > 760 ? innerWidth - mini.left + 8 : 0;
+    return { top: Math.min((top || 132) + 8, innerHeight * 0.45), bottom: 52, right };
   }
 
   private view() {
@@ -136,7 +140,11 @@ export class GameController {
     const inset = this.insets();
     // Headroom so the HUD never covers the ship's edge rooms; the usable view is what the HUD leaves free.
     const room = { top: inset.top / k, bottom: inset.bottom / k };
-    return { viewW: innerWidth / k, viewH: innerHeight / k, room, usableH: (innerHeight - inset.top - inset.bottom) / k, shiftY: (inset.top - inset.bottom) / 2 / k };
+    return {
+      viewW: innerWidth / k, viewH: innerHeight / k, room,
+      usableW: (innerWidth - inset.right) / k, usableH: (innerHeight - inset.top - inset.bottom) / k,
+      shiftX: inset.right / 2 / k, shiftY: (inset.top - inset.bottom) / 2 / k,
+    };
   }
 
   /**
@@ -144,11 +152,11 @@ export class GameController {
    * in 3/4 everything rises northwards, so the frame includes the back wall's full height.
    */
   private cameraTarget(p: { x: number; y: number }) {
-    const { viewW, usableH, shiftY } = this.view();
+    const { usableW, usableH, shiftX, shiftY } = this.view();
     const extent = this.roomExtent(p);
     const lift = this.art ? 2 * CELL : 0;
-    const t = frameTarget({ x: p.x, y: p.y - (extent ? 0 : lift) }, extent, viewW, usableH);
-    return { x: t.x, y: t.y - shiftY };
+    const t = frameTarget({ x: p.x, y: p.y - (extent ? 0 : lift) }, extent, usableW, usableH);
+    return { x: t.x + shiftX, y: t.y - shiftY };
   }
 
   /** What must be visible to show the player's room (walls included), or null in corridors. */
@@ -169,7 +177,7 @@ export class GameController {
     const e = this.roomExtent(p);
     if (!e) return this.zoom; // corridors keep the current zoom: no pumping at every doorway
     const kb = this.cellPx() / CELL, inset = this.insets();
-    const fit = Math.min((innerWidth - 24) / ((e.x1 - e.x0) * kb), (innerHeight - inset.top - inset.bottom) / ((e.y1 - e.y0) * kb));
+    const fit = Math.min((innerWidth - inset.right - 24) / ((e.x1 - e.x0) * kb), (innerHeight - inset.top - inset.bottom) / ((e.y1 - e.y0) * kb));
     return Math.min(1, Math.max(MIN_ZOOM, fit));
   }
 

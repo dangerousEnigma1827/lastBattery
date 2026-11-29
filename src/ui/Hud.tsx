@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { HudSnapshot } from '../game/hud';
 import { themeFor } from '../render/art/palette';
+import type { GameSession } from '../game/session';
 import { crewSuit, Helmet, Icon, Keycap } from './art';
+import { MiniMap } from './ShipMap';
 
 /**
  * The suit's battery pack, as a ship resource: one cell per unit of charge, a big readout,
@@ -84,13 +86,16 @@ function RoomSign({ h }: { h: HudSnapshot }) {
   );
 }
 
-export function Hud({ h }: { h: HudSnapshot }) {
+export function Hud({ h, session, onOpenMap }: { h: HudSnapshot; session?: GameSession | null; onOpenMap?(): void }) {
   return (
     <div className="hud" data-testid="hud">
       <div className="hud-top">
         <BatteryMeter h={h} />
         <RoomSign h={h} />
-        <CrewManifest h={h} />
+        <div className="hud-right">
+          <CrewManifest h={h} />
+          {session && <MiniMap session={session} onOpen={onOpenMap} />}
+        </div>
       </div>
       {h.prompt && (
         <div className={`prompt ${h.prompt.kind}${h.prompt.enabled ? '' : ' disabled'}`} data-testid="prompt">
