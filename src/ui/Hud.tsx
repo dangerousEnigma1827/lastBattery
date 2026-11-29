@@ -94,7 +94,7 @@ export function Hud({ h }: { h: HudSnapshot }) {
       </div>
       {h.prompt && (
         <div className={`prompt ${h.prompt.kind}${h.prompt.enabled ? '' : ' disabled'}`} data-testid="prompt">
-          {h.prompt.enabled ? <Keycap tone="orange">E</Keycap> : <Icon name="battery" className="prompt-empty" />}
+          {h.prompt.enabled ? <Keycap tone="orange" wide>Enter</Keycap> : <Icon name="battery" className="prompt-empty" />}
           <span className="prompt-text">{h.prompt.text}</span>
           {h.prompt.enabled && <span className={`prompt-cost${h.prompt.cost ? '' : ' free'}`}>{h.prompt.cost ? `−${h.prompt.cost}` : 'free'}</span>}
         </div>

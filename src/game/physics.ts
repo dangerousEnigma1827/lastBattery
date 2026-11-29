@@ -35,7 +35,7 @@ export function overlapsSolid(x: number, y: number, solid: SolidFn): boolean {
 }
 
 /** Moves along one axis by `delta` (|delta| < CELL), stopping flush against the first solid cell. */
-function moveAxis(p: Vec, axis: 'x' | 'y', delta: number, solid: SolidFn): Vec {
+export function moveAxis(p: Vec, axis: 'x' | 'y', delta: number, solid: SolidFn): Vec {
   if (delta === 0) return p;
   const next = axis === 'x' ? { x: p.x + delta, y: p.y } : { x: p.x, y: p.y + delta };
   if (!overlapsSolid(next.x, next.y, solid)) return next;
@@ -83,4 +83,18 @@ export function moveStep(p: Vec, dir: Dir, distance: number, solid: SolidFn): Mo
     }
   }
   return { pos: moved, blocked: true };
+}
+
+/**
+ * One diagonal step: `distance` split evenly over both axes (each axis gets distance / sqrt 2, so
+ * diagonal speed equals straight speed). Axes are applied one at a time, so a blocked axis simply
+ * stops while the other slides along the wall.
+ */
+export function moveDiagonal(p: Vec, a: Dir, b: Dir, distance: number, solid: SolidFn): MoveResult {
+  const [ax, ay] = DIR_VECTOR[a], [bx, by] = DIR_VECTOR[b];
+  const dx = (ax + bx) * distance * Math.SQRT1_2, dy = (ay + by) * distance * Math.SQRT1_2;
+  const afterX = moveAxis(p, 'x', dx, solid);
+  const afterY = moveAxis(afterX, 'y', dy, solid);
+  const blocked = Math.abs(afterY.x - p.x - dx) > EPS || Math.abs(afterY.y - p.y - dy) > EPS;
+  return { pos: afterY, blocked };
 }

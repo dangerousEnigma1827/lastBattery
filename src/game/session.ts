@@ -7,7 +7,7 @@ import { createTracker, CORRIDOR, enterZone, type RoomTracker, type Zone } from 
 import type { AstronautId, RoomId } from '../core/types';
 import type { GeneratedMap } from '../gen/generate';
 import { CELL, DOOR, isWalkable, type Point } from '../gen/geometry';
-import { DIR_VECTOR, moveStep, overlapsSolid, type Dir, type SolidFn, type Vec } from './physics';
+import { DIR_VECTOR, moveDiagonal, moveStep, overlapsSolid, type Dir, type SolidFn, type Vec } from './physics';
 
 /** Fixed simulation rate. */
 export const TICK = 1 / 60;
@@ -35,8 +35,10 @@ export type Prompt =
   | null;
 
 export interface TickInput {
-  /** Current 4-way direction, or null when no movement key is held. */
+  /** Primary direction (also the facing), or null when no movement key is held. */
   readonly dir: Dir | null;
+  /** A perpendicular direction held with it: the two together move diagonally. */
+  readonly dir2?: Dir | null;
   /** True only on the tick the interact key was pressed (edge, not held). */
   readonly interact: boolean;
 }
@@ -157,7 +159,10 @@ export class GameSession {
     this.moving = false;
     if (input.dir) {
       this.facing = input.dir;
-      const { pos } = moveStep(this.pos, input.dir, SPEED * TICK, this.solid);
+      const diagonal = input.dir2 && (input.dir === 'left' || input.dir === 'right') !== (input.dir2 === 'left' || input.dir2 === 'right');
+      const { pos } = diagonal
+        ? moveDiagonal(this.pos, input.dir, input.dir2!, SPEED * TICK, this.solid)
+        : moveStep(this.pos, input.dir, SPEED * TICK, this.solid);
       this.moving = pos.x !== this.pos.x || pos.y !== this.pos.y;
       this.pos = pos;
       const zr = enterZone(this.map.logical, this.run, this.tracker, this.zoneAt(this.pos));

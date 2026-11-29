@@ -52,7 +52,7 @@ describe('Hud', () => {
 
   it('shows the prompt, and an unaffordable one without the E key', () => {
     const ok = renderToStaticMarkup(<Hud h={{ ...base, prompt: { kind: 'rescue', text: 'Rescue this astronaut', enabled: true, cost: 1 } }} />);
-    expect(testid(ok, 'prompt')).toBe('E');
+    expect(testid(ok, 'prompt')).toBe('Enter');
     expect(text(ok)).toContain('Rescue this astronaut');
     expect(text(ok)).toContain('−1');
     const no = renderToStaticMarkup(<Hud h={{ ...base, prompt: { kind: 'rescue', text: 'Battery empty: no power to beam them out', enabled: false, cost: 1 } }} />);

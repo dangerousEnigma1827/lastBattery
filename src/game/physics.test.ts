@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CELL } from '../gen/geometry';
-import { CORNER_ASSIST, DIRS, FEET_HH, FEET_HW, moveStep, overlapsSolid, type Dir, type SolidFn } from './physics';
+import { CORNER_ASSIST, DIRS, FEET_HH, FEET_HW, moveDiagonal, moveStep, overlapsSolid, type Dir, type SolidFn } from './physics';
 
 /** Solid map from ASCII ('#' solid, anything else open). Outside is solid. */
 function solidFrom(rows: string[]): SolidFn {
@@ -130,5 +130,27 @@ describe('moveStep: doorways and corridors (2 cells wide)', () => {
     p = push(p, 'right', 40, tee); // past the branch
     p = push(p, 'down', 200, tee); // corner assist lines us up if needed
     expect(p.y).toBeGreaterThan(3 * CELL);
+  });
+});
+
+describe('diagonal movement', () => {
+  const open: SolidFn = () => false;
+  it('covers the same distance as a straight step (normalised), in all four diagonals', () => {
+    for (const [a, b] of [['up', 'left'], ['up', 'right'], ['down', 'left'], ['down', 'right']] as const) {
+      const r = moveDiagonal({ x: 100, y: 100 }, a, b, 2, open);
+      expect(Math.hypot(r.pos.x - 100, r.pos.y - 100)).toBeCloseTo(2, 9);
+      expect(Math.sign(r.pos.x - 100)).toBe(b === 'left' ? -1 : 1);
+      expect(Math.sign(r.pos.y - 100)).toBe(a === 'up' ? -1 : 1);
+      expect(r.blocked).toBe(false);
+    }
+  });
+  it('slides along a wall: the blocked axis stops, the other keeps moving, never into the wall', () => {
+    // Solid column at cell x = 7 (world x >= 112).
+    const wall: SolidFn = (cx) => cx >= 7;
+    let p = { x: 104, y: 100 };
+    for (let i = 0; i < 40; i++) p = moveDiagonal(p, 'down', 'right', 1.5, wall).pos;
+    expect(p.x + FEET_HW).toBeLessThanOrEqual(112);
+    expect(p.y).toBeGreaterThan(130);
+    expect(overlapsSolid(p.x, p.y, wall)).toBe(false);
   });
 });

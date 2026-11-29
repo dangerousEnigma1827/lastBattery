@@ -433,19 +433,20 @@ export class IllustratedRenderer {
     // A keycap above the target, styled like the HUD's keys.
     const x = a.x * k, y = a.y * k - CHAR_H * k - s * (pod ? 1.05 : 0.42) + Math.sin(time * 4) * s * 0.04;
     const r = s * 0.25, lip = r * 0.28;
+    const hw = ok ? r * 2.3 : r; // the Enter key is wide; the warning is a square key
     ctx.fillStyle = 'rgba(20,16,30,0.35)';
-    ctx.beginPath(); ctx.roundRect(x - r, y - r + lip * 1.6, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - hw, y - r + lip * 1.6, hw * 2, r * 2, r * 0.3); ctx.fill();
     ctx.fillStyle = ok ? '#a54d10' : '#5a1f1f';
-    ctx.beginPath(); ctx.roundRect(x - r, y - r + lip, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - hw, y - r + lip, hw * 2, r * 2, r * 0.3); ctx.fill();
     ctx.fillStyle = ok ? '#e2701d' : '#d64545';
-    ctx.beginPath(); ctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - hw, y - r, hw * 2, r * 2, r * 0.3); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(x - r * 0.7, y - r * 0.82, r * 1.4, r * 0.18);
+    ctx.fillRect(x - hw * 0.8, y - r * 0.82, hw * 1.6, r * 0.18);
     ctx.fillStyle = '#fff8ec';
-    ctx.font = `${Math.round(r * 1.3)}px ${DISPLAY_FONT}`;
+    ctx.font = `${Math.round(r * (ok ? 1.05 : 1.3))}px ${DISPLAY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(ok ? 'E' : '!', x, y + r * 0.08);
+    ctx.fillText(ok ? 'Enter' : '!', x, y + r * 0.08);
   }
 }
 

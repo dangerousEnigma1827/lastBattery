@@ -183,16 +183,16 @@ export function Instructions({ onBack }: { onBack(): void }) {
                 <Keycap label="Down"><Arrow dir="down" /></Keycap><Keycap label="Right"><Arrow dir="right" /></Keycap>
               </div>
             </div>
-            <figcaption><h3>Walk the ship</h3><p>Move up, down, left and right with WASD or the arrow keys.</p></figcaption>
+            <figcaption><h3>Walk the ship</h3><p>Move with WASD or the arrow keys. Hold two keys to move diagonally.</p></figcaption>
           </figure>
 
           <figure className="howto-panel">
             <div className="howto-art rescue-art">
               <AstronautArt className="howto-astro" facing="right" battery={0.6} />
-              <div className="rescue-bubble"><Keycap tone="orange">E</Keycap><span className="cost-chip">−1</span></div>
+              <div className="rescue-bubble"><Keycap tone="orange" wide>Enter</Keycap><span className="cost-chip">−1</span></div>
               <AstronautArt className="howto-astro" suit={crewSuit(0)} waving facing="left" />
             </div>
-            <figcaption><h3>Rescue the crew</h3><p>Stand next to a waving astronaut and press <Keycap>E</Keycap>. Rescuing an astronaut costs 1 battery. You can leave anyone behind.</p></figcaption>
+            <figcaption><h3>Rescue the crew</h3><p>Stand next to a waving astronaut and press <Keycap wide>Enter</Keycap>. Rescuing an astronaut costs 1 battery. You can leave anyone behind.</p></figcaption>
           </figure>
 
           <figure className="howto-panel">
@@ -201,12 +201,12 @@ export function Instructions({ onBack }: { onBack(): void }) {
           </figure>
 
           <figure className="howto-panel">
-            <div className="howto-art pod-row"><PodArt /><div className="rescue-bubble"><Keycap tone="orange">E</Keycap><span className="cost-chip free">free</span></div></div>
-            <figcaption><h3>Launch the escape pod</h3><p>Reach the escape pod and press <Keycap>E</Keycap> at its console. If the pod falls out of reach you can still save crew, but the run ends when your battery runs out.</p></figcaption>
+            <div className="howto-art pod-row"><PodArt /><div className="rescue-bubble"><Keycap tone="orange" wide>Enter</Keycap><span className="cost-chip free">free</span></div></div>
+            <figcaption><h3>Launch the escape pod</h3><p>Reach the escape pod and press <Keycap wide>Enter</Keycap> at its console. If the pod falls out of reach you can still save crew, but the run ends when your battery runs out.</p></figcaption>
           </figure>
         </div>
         <footer className="howto-keys">
-          <span><Keycap>E</Keycap><Keycap wide>Space</Keycap> Rescue or launch</span>
+          <span><Keycap wide>Enter</Keycap> Rescue or launch</span>
           <span><Keycap wide>Esc</Keycap><Keycap>P</Keycap> Pause</span>
           <span><Keycap>M</Keycap> Ship map</span>
           <span><Keycap>R</Keycap> Restart the map</span>

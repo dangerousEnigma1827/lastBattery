@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { InputState } from './input';
 
-describe('InputState (strict 4-way)', () => {
+describe('InputState (8-way)', () => {
   it('maps arrows and WASD to the four directions', () => {
     for (const [code, dir] of [['ArrowUp', 'up'], ['KeyW', 'up'], ['ArrowDown', 'down'], ['KeyS', 'down'], ['ArrowLeft', 'left'], ['KeyA', 'left'], ['ArrowRight', 'right'], ['KeyD', 'right']] as const) {
       const s = new InputState();
@@ -36,20 +36,34 @@ describe('InputState (strict 4-way)', () => {
     expect(s.direction()).toBe('up');
   });
 
-  it('interact is an edge: one press = one interaction, repeats ignored', () => {
+  it('interact is Enter only, as an edge: one press = one interaction, repeats ignored', () => {
     const s = new InputState();
-    s.keyDown('KeyE');
-    s.keyDown('KeyE', true);
+    s.keyDown('Enter');
+    s.keyDown('Enter', true);
     expect(s.takeInteract()).toBe(true);
     expect(s.takeInteract()).toBe(false);
-    s.keyDown('Space');
+    s.keyDown('NumpadEnter');
     expect(s.takeInteract()).toBe(true);
+    for (const k of ['KeyE', 'Space', 'KeyM', 'KeyR']) { s.keyDown(k); expect(s.takeInteract(), k).toBe(false); }
+  });
+
+  it('two perpendicular keys make a diagonal; the newest is the primary (facing)', () => {
+    const s = new InputState();
+    s.keyDown('ArrowUp'); s.keyDown('KeyD');
+    expect([s.direction(), s.secondary()]).toEqual(['right', 'up']);
+    s.keyUp('KeyD');
+    expect([s.direction(), s.secondary()]).toEqual(['up', null]);
+    // Opposites on one axis never combine: with left + right + up held, the newest horizontal wins.
+    s.keyDown('ArrowLeft'); s.keyDown('ArrowRight');
+    expect([s.direction(), s.secondary()]).toEqual(['right', 'up']);
+    s.keyUp('ArrowUp');
+    expect(s.secondary()).toBeNull();
   });
 
   it('clear() (window blur) stops movement and drops queued presses', () => {
     const s = new InputState();
     s.keyDown('ArrowDown');
-    s.keyDown('KeyE');
+    s.keyDown('Enter');
     s.clear();
     expect(s.direction()).toBeNull();
     expect(s.takeInteract()).toBe(false);

@@ -223,7 +223,7 @@ export class GameController {
       this.elapsed += dt;
       this.accumulator += dt;
       while (this.accumulator >= TICK) {
-        const events = s.tick({ dir: this.input.direction(), interact: this.input.takeInteract() });
+        const events = s.tick({ dir: this.input.direction(), dir2: this.input.secondary(), interact: this.input.takeInteract() });
         for (const e of events) {
           if (e.kind === 'entered' || e.kind === 'rescued') {
             const kind = e.kind === 'entered' ? 'move' : 'rescue';
