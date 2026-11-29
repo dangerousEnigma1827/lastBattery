@@ -4,7 +4,7 @@ import { GameSession } from '../game/session';
 import { interact, roomAnchor, walkTo } from '../game/testing/autopilot';
 import { DIFFICULTIES } from '../gen/difficulty';
 import { generateMap } from '../gen/generate';
-import { drawDynamic, drawHud, drawStatic } from './greybox';
+import { drawDynamic, drawStatic } from './greybox';
 
 /** Minimal recording stand-in for CanvasRenderingContext2D (enough for the greybox renderer). */
 function fakeCtx() {
@@ -35,16 +35,14 @@ describe('greybox renderer', () => {
       const f = fakeCtx();
       drawStatic(f.ctx, session, 40);
       drawDynamic(f.ctx, session, opts);
-      drawHud(f.ctx, session, 1280, 720, { notice: null, difficulty: m.difficulty });
       const solidOrOpen = m.geometry.cells.filter((k) => k !== 0).length; // everything except outside space
       expect(f.calls.filter((c) => c.fn === 'fillRect').length).toBeGreaterThanOrEqual(solidOrOpen);
       expect(f.texts).toContain('ESCAPE POD');
-      expect(f.texts.some((t) => t.startsWith(`Battery ${m.logical.battery} / ${m.logical.battery}`))).toBe(true);
       expect(f.texts.filter((t) => t === 'SOS')).toHaveLength(m.logical.astronauts.length);
     }
   });
 
-  it('shows locked doors, prompts, and the end banners', () => {
+  it('shows locked doors and the interaction badge', () => {
     const m = generateMap(12n, 'normal');
     const s = new GameSession(m);
     // Rescue prompt (normal battery).
@@ -56,7 +54,7 @@ describe('greybox renderer', () => {
     s.tick({ dir: null, interact: false });
     let f = fakeCtx();
     drawDynamic(f.ctx, s, opts);
-    expect(f.texts.some((t) => t.includes('Rescue astronaut'))).toBe(true);
+    expect(f.texts).toContain('E'); // interaction badge over the astronaut
     interact(s);
     expect(s.run.rescues).toBe(1);
     // In the pod room with 0 battery (not stranded): every other room's doors are drawn locked.
@@ -70,15 +68,6 @@ describe('greybox renderer', () => {
     expect(f.texts.filter((t) => t === '🔒').length).toBe(p.lockedDoors().length);
     expect(f.calls.some((c) => c.fn === 'fillRect' && c.fillStyle === '#b3263a')).toBe(true);
 
-    const won = new GameSession(m);
-    won.status = 'escaped';
-    f = fakeCtx();
-    drawHud(f.ctx, won, 1280, 720, { notice: null, difficulty: 'normal' });
-    expect(f.texts.some((t) => t.startsWith('ESCAPED'))).toBe(true);
-    won.status = 'stranded';
-    f = fakeCtx();
-    drawHud(f.ctx, won, 1280, 720, { notice: null, difficulty: 'normal' });
-    expect(f.texts.some((t) => t.startsWith('BATTERY TOO LOW'))).toBe(true);
     expect(adjacency(m.logical).length).toBe(m.logical.rooms.length);
   });
 
@@ -89,7 +78,6 @@ describe('greybox renderer', () => {
     const f = fakeCtx();
     drawStatic(f.ctx, s, 40);
     drawDynamic(f.ctx, s, opts);
-    drawHud(f.ctx, s, 1280, 720, { notice: 'x', difficulty: 'hard' });
     expect(JSON.stringify({ run: s.run, pos: s.pos, tracker: s.tracker })).toBe(before);
   });
 });

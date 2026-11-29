@@ -17,15 +17,17 @@ A browser spaceship-escape game (React + Canvas 2D, no game engine). Rescue as m
 
 - **Phase 3 (greybox gameplay):** room props, feet-box collision, 4-direction movement, room tracking through the Phase 1 rules, locked doors at 0 battery, rescues, escape pod, follow camera and a playable greybox in `src/game`, `src/render` and `src/main.ts`.
 
-Art, audio, menus and the DP results screen follow in later phases.
+- **Phase 4 (app shell and HUD):** React main menu with difficulty selection, instructions, HUD (battery meter, rescued/aboard counters, location, objective, prompts), pause, confirmation dialogs, victory and game-over screens, restart and new map, responsive layout, in `src/app` and `src/ui`.
 
-## Play the greybox
+Semi-2D art, audio and the full DP results showcase follow in later phases.
+
+## Play
 
 ```sh
 npm run dev   # then open the printed URL, e.g. http://localhost:5173
 ```
 
-Controls: WASD or arrow keys move (4 directions), E or Space rescues the nearest astronaut / launches the pod, R twice restarts the same map, N twice starts a new map, G toggles the debug overlay (room ids and graph edges). Add `?seed=LB-XXXX&d=easy|normal|hard` to the URL to replay a specific map.
+Controls: WASD or arrow keys move (4 directions), E or Space rescues the nearest astronaut / launches the pod, Esc or P pauses, R restarts the map (with confirmation), G toggles the debug overlay (room ids and graph edges). A specific map can be replayed from the main menu with its seed code.
 
 ## Commands
 

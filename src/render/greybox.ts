@@ -176,12 +176,11 @@ export function drawDynamic(ctx: Ctx, s: GameSession, o: RenderOptions): void {
     ctx.strokeRect(px - 5 * k, py - 3 * k, 10 * k, 6 * k);
   }
 
-  // Interaction prompt.
+  // Interaction marker: an "E" key badge over the target (the full prompt text is in the HUD).
   if (s.prompt && s.status === 'playing') {
-    const text = s.prompt.kind === 'pod' ? '[E] Launch escape pod'
-      : s.prompt.affordable ? '[E] Rescue astronaut  (−1 battery)' : 'Not enough battery to rescue';
     const anchor = s.prompt.kind === 'pod' ? g.podConsole : g.astronauts[s.prompt.astronaut]!;
-    pill(ctx, text, anchor.x * k, anchor.y * k - o.cellPx * 1.35, o.cellPx * 0.3, s.prompt.kind === 'rescue' && !s.prompt.affordable ? '#7f1d1d' : '#0f172a');
+    const ok = s.prompt.kind === 'pod' || s.prompt.affordable;
+    pill(ctx, ok ? 'E' : '✕', anchor.x * k, anchor.y * k - o.cellPx * 1.35, o.cellPx * 0.34, ok ? '#0f172a' : '#7f1d1d');
   }
 
   for (const f of o.floaters) {
@@ -240,41 +239,4 @@ function pill(ctx: Ctx, text: string, x: number, y: number, size: number, bg: st
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y);
-}
-
-/** Screen-space HUD for the greybox (the real HUD comes with the UI phase). */
-export function drawHud(ctx: Ctx, s: GameSession, w: number, h: number, extra: { notice: string | null; difficulty: string }): void {
-  const B = s.map.logical.battery;
-  const K = s.map.logical.astronauts.length;
-  const zone = s.zoneAt(s.pos);
-  const roomName = zone >= 0 ? ROOM_LABEL[s.map.logical.rooms[zone]!.type] ?? '' : `Corridor (last: ${ROOM_LABEL[s.map.logical.rooms[s.tracker.lastRoom]!.type]})`;
-  const low = s.run.battery <= Math.max(2, Math.ceil(B * 0.25));
-  ctx.fillStyle = 'rgba(8,12,20,0.82)';
-  ctx.beginPath();
-  ctx.roundRect(12, 12, 450, 150, 10);
-  ctx.fill();
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = low ? '#fca5a5' : '#e2e8f0';
-  ctx.font = '700 20px system-ui, sans-serif';
-  ctx.fillText(`${low ? '⚠ ' : ''}Battery ${s.run.battery} / ${B}`, 24, 22);
-  // Segmented bar (shape + number, not colour alone).
-  const seg = Math.min(14, (300 - 2 * B) / B);
-  for (let i = 0; i < B; i++) {
-    ctx.fillStyle = i < s.run.battery ? (low ? '#ef4444' : '#22c55e') : '#334155';
-    ctx.fillRect(24 + i * (seg + 2), 50, seg, 10);
-  }
-  ctx.font = '15px system-ui, sans-serif';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillText(`Rescued ${s.run.rescues} / ${K}   ·   moves ${s.run.transitions}`, 24, 70);
-  ctx.fillText(roomName, 24, 92);
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '13px system-ui, sans-serif';
-  ctx.fillText(`Seed ${s.map.seedCode} · ${extra.difficulty}`, 24, 116);
-  ctx.fillText('WASD/arrows move · E/Space rescue or launch · R restart · N new map · G debug', 24, 136, 430);
-
-  const banner = s.status === 'escaped' ? `ESCAPED with ${s.run.rescues} / ${K} rescued (best possible: ${s.map.solution.rescued}) — R retry · N new map`
-    : s.status === 'stranded' ? `BATTERY TOO LOW TO REACH THE POD — R retry · N new map`
-    : extra.notice;
-  if (banner) pill(ctx, banner, w / 2, h - 48, 17, s.status === 'stranded' ? '#7f1d1d' : s.status === 'escaped' ? '#065f46' : '#0f172a');
 }

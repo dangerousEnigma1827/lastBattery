@@ -1,0 +1,89 @@
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { appReducer, initialAppState, simulationRuns, type RunConfig } from '../app/screenMachine';
+import { loadDifficulty, saveDifficulty } from '../app/settings';
+import { GameController } from '../game/controller';
+import type { HudSnapshot } from '../game/hud';
+import type { Difficulty } from '../gen/difficulty';
+import { newSeed } from '../gen/generate';
+import { Hud } from './Hud';
+import { ConfirmDialog, EndScreen, Instructions, MainMenu, PauseMenu } from './screens';
+
+const noSub = () => () => {};
+const noSnap = () => null;
+
+export function App() {
+  const [state, dispatch] = useReducer(appReducer, initialAppState);
+  const [difficulty, setDifficulty] = useState<Difficulty>(loadDifficulty);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [controller, setController] = useState<GameController | null>(null);
+  const running = simulationRuns(state);
+
+  // One controller for the app's lifetime (re-created only if the canvas is).
+  useEffect(() => {
+    const c = new GameController(canvasRef.current!, {
+      onEnded: (outcome) => dispatch({ type: 'RUN_ENDED', outcome }),
+      onPauseRequest: () => dispatch({ type: 'PAUSE' }),
+      onRestartRequest: () => dispatch({ type: 'REQUEST', action: 'restart' }),
+    });
+    setController(c);
+    if (import.meta.env.DEV) (window as unknown as { __lastBattery: unknown }).__lastBattery = { controller: c, get state() { return stateRef.current; } };
+    return () => c.destroy();
+  }, []);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  // (Re)build the map whenever the run changes: new game, new map, or restart (attempt bump).
+  const run: RunConfig | null = state.run;
+  useEffect(() => {
+    if (controller && run) controller.start(run);
+  }, [controller, run?.seed, run?.difficulty, run?.attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    controller?.setRunning(running);
+  }, [controller, running]);
+
+  const hud = useSyncExternalStore<HudSnapshot | null>(controller?.subscribe ?? noSub, controller?.getSnapshot ?? noSnap);
+
+  const chooseDifficulty = (d: Difficulty) => {
+    setDifficulty(d);
+    saveDifficulty(d);
+  };
+  const newGame = (seed: bigint = newSeed(), d: Difficulty = difficulty) => dispatch({ type: 'NEW_GAME', seed, difficulty: d });
+  const scr = state.screen;
+  const session = controller?.getSession();
+
+  return (
+    <div className="app">
+      <canvas ref={canvasRef} className={state.run ? 'game' : 'game hidden'} tabIndex={0} aria-label="Spaceship view" />
+      {!state.run && <div className="backdrop" aria-hidden="true" />}
+      {state.run && hud && <Hud h={hud} />}
+
+      {scr.name === 'menu' && (
+        <MainMenu difficulty={difficulty} onDifficulty={chooseDifficulty} onNewGame={(seed) => newGame(seed)} onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })} />
+      )}
+      {scr.name === 'instructions' && <Instructions onBack={() => dispatch({ type: 'BACK' })} />}
+      {scr.name === 'paused' && hud && (
+        <PauseMenu
+          seedCode={hud.seedCode}
+          onResume={() => dispatch({ type: 'RESUME' })}
+          onRestart={() => dispatch({ type: 'REQUEST', action: 'restart' })}
+          onMainMenu={() => dispatch({ type: 'REQUEST', action: 'mainMenu' })}
+          onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })}
+        />
+      )}
+      {scr.name === 'confirm' && (
+        <ConfirmDialog action={scr.action} onConfirm={() => dispatch({ type: 'CONFIRM' })} onCancel={() => dispatch({ type: 'CANCEL' })} />
+      )}
+      {(scr.name === 'victory' || scr.name === 'gameover') && hud && session && (
+        <EndScreen
+          outcome={scr.name}
+          stats={{ hud, bestRescued: session.map.solution.rescued, bestRemaining: session.map.solution.remaining }}
+          onRestart={() => dispatch({ type: 'RESTART' })}
+          onNewGame={() => newGame(newSeed(), state.run!.difficulty)}
+          onMainMenu={() => dispatch({ type: 'MAIN_MENU' })}
+        />
+      )}
+    </div>
+  );
+}
