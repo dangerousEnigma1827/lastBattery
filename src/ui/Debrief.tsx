@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { debrief, insights, type Insight } from '../core/debrief';
 import { roomLabel } from '../game/hud';
 import type { GameSession } from '../game/session';
@@ -73,7 +73,7 @@ export function Debrief(props: { session: GameSession; onBack(): void; onRestart
     return () => cancelAnimationFrame(raf);
   }, [playing, N]);
 
-  const seek = (k: number) => { setPlaying(false); setT(Math.max(0, Math.min(N, k))); };
+  const seek = useCallback((k: number) => { setPlaying(false); setT(Math.max(0, Math.min(N, k))); }, [N]);
   const toggle = () => { if (tRef.current >= N) setT(0); setPlaying((p) => !p); };
   const onKey = (e: React.KeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
