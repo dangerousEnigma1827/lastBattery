@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sweep": "vitest run src/gen/sweep.test.ts --silent=false"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

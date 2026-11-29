@@ -12,7 +12,10 @@ A browser spaceship-escape game (React + Canvas 2D, no game engine). Rescue as m
 
 ## Status
 
-Phase 1 (logic core) is done: the RNG, rules, transition tracking, DP solver and map metrics live in `src/core`. Generation, gameplay and rendering follow in later phases.
+- **Phase 1 (logic core):** RNG, rules, transition tracking, DP solver and map metrics in `src/core`.
+- **Phase 2 (procedural generation):** seeded ship layouts, corridors (branching and L-shaped), room graph derived from the real corridors, astronaut distribution, battery calibration and validation in `src/gen`.
+
+Gameplay, rendering and UI follow in later phases.
 
 ## Commands
 
@@ -20,4 +23,5 @@ Phase 1 (logic core) is done: the RNG, rules, transition tracking, DP solver and
 npm install
 npm test           # full test suite
 npm run typecheck  # TypeScript, no emit
+npm run sweep      # 2000 fully verified seeds per difficulty, prints a report
 ```
