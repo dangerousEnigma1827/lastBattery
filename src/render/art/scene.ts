@@ -4,9 +4,9 @@
 import type { GameSession } from '../../game/session';
 import { CELL } from '../../gen/geometry';
 import type { Floater } from '../greybox';
-import { drawAstronaut, drawCharacterShadow } from './astronaut';
+import { ASTRONAUT_HALF_W, drawAstronaut, drawCharacterShadow } from './astronaut';
 import { paintFloor } from './floor';
-import { CHAR_H, CREW_SUITS, CORRIDOR_THEME, PLAYER_SUIT, SPACE, hash2, themeFor, type RoomTheme } from './palette';
+import { CHAR_H, CREW_SUITS, CORRIDOR_THEME, PLAYER_SUIT, SPACE, WALL_H, hash2, themeFor, type RoomTheme } from './palette';
 import { drawPropAnimated, drawPropStatic, frameOf, propHeight, type PropFrame } from './props';
 import { doorGeom, drawDecor, drawDoor, paintRun, runSize, wallRuns, type DoorGeom, type WallDecor, type WallRun } from './walls';
 
@@ -128,7 +128,7 @@ export class IllustratedRenderer {
       const cur = this.doorOpen.get(dg.door.id) ?? 0;
       const next = cur + (target - cur) * (1 - Math.exp(-10 * o.dt));
       this.doorOpen.set(dg.door.id, next);
-      const top = dg.y0 - 22 * k;
+      const top = dg.y0 - WALL_H * k - s * 0.2;
       if (!visible(dg.x0 - s, top, dg.x0 + 3 * s, dg.base)) continue;
       items.push({ base: dg.base, order: 1, bbox: [dg.x0, top, dg.x0 + 2 * s, dg.base], occluder: true, draw: (cx2) => drawDoor(cx2, dg, next, isLocked, s, o.time) });
     }
@@ -170,7 +170,7 @@ export class IllustratedRenderer {
         cx.globalAlpha = 1;
       };
       chars.push({ x: ax, y: ay, draw: drawIt });
-      items.push({ base: ay, order: 3, bbox: [ax - 9 * k, ay - CHAR_H * k - 14 * k, ax + 9 * k, ay + 2 * k], occluder: false, draw: drawIt });
+      items.push({ base: ay, order: 3, bbox: [ax - ASTRONAUT_HALF_W * k, ay - CHAR_H * k - 14 * k, ax + ASTRONAUT_HALF_W * k, ay + 2 * k], occluder: false, draw: drawIt });
     });
     const px = (sess.prevPos.x + (sess.pos.x - sess.prevPos.x) * o.alpha) * k;
     const py = (sess.prevPos.y + (sess.pos.y - sess.prevPos.y) * o.alpha) * k;
@@ -179,7 +179,7 @@ export class IllustratedRenderer {
       drawCharacterShadow(cx, px, py, k);
       drawAstronaut(cx, px, py, k, PLAYER_SUIT, { facing: sess.facing, walkPhase: this.walkPhase, walkBlend: this.walkBlend, time: o.time, waving: false, battery, lift: 0 });
     };
-    items.push({ base: py, order: 3, bbox: [px - 9 * k, py - CHAR_H * k, px + 9 * k, py + 2 * k], occluder: false, draw: drawPlayer });
+    items.push({ base: py, order: 3, bbox: [px - ASTRONAUT_HALF_W * k, py - CHAR_H * k, px + ASTRONAUT_HALF_W * k, py + 2 * k], occluder: false, draw: drawPlayer });
     chars.push({ x: px, y: py, draw: drawPlayer });
 
     items.sort((a, b) => a.base - b.base || a.order - b.order);
@@ -187,7 +187,7 @@ export class IllustratedRenderer {
 
     // Silhouettes: characters hidden behind walls or props show through faintly.
     for (const ch of chars) {
-      const cb: [number, number, number, number] = [ch.x - 9 * k, ch.y - CHAR_H * k, ch.x + 9 * k, ch.y];
+      const cb: [number, number, number, number] = [ch.x - ASTRONAUT_HALF_W * k, ch.y - CHAR_H * k, ch.x + ASTRONAUT_HALF_W * k, ch.y];
       const front = items.filter((it) => it.occluder && it.base > ch.y && it.bbox[0] < cb[2] && it.bbox[2] > cb[0] && it.bbox[1] < cb[3] && it.bbox[3] > cb[1]);
       if (!front.length) continue;
       ctx.save();

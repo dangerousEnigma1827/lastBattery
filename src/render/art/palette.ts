@@ -1,9 +1,9 @@
 // Art-direction constants (see docs/art-direction.md). One place for every colour and height.
 
-/** Projection heights in world units (CELL = 16). Heights are drawn straight up: screen y = y - h. */
-export const WALL_H = 22; // full wall (back and side walls)
-export const LOW_WALL_H = 6; // cut-away front walls, so rooms stay visible
-export const CHAR_H = 27; // astronaut height
+/** Projection heights in world units (1 cell = 1 m = 16 units, docs/world-scale.md). */
+export const WALL_H = 38; // 2.4 m back and side walls
+export const LOW_WALL_H = 7; // 0.45 m cut-away front walls, so rooms stay visible
+export const CHAR_H = 25; // 1.55 m astronaut
 
 export const HULL = {
   panel: '#ebe4d6',

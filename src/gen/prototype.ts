@@ -42,24 +42,29 @@ export function makePrototypeMap(): GeneratedMap {
     if (touch) cells[y * width + x] = WALL;
   }
 
+  // Medbay composition: a bed bay along the back wall, the diagnostic pod as the room's landmark,
+  // supplies along the west wall, the doctor's workstation by the entrance, an open treatment area.
   const props: Prop[] = [
-    { id: 0, room: 0, rect: { x: 4, y: 12, w: 2, h: 3 }, kind: 'medBed' },
-    { id: 1, room: 0, rect: { x: 7, y: 12, w: 2, h: 3 }, kind: 'medBed' },
-    { id: 2, room: 0, rect: { x: 11, y: 12, w: 3, h: 2 }, kind: 'scanner' },
-    { id: 3, room: 0, rect: { x: 3, y: 16, w: 1, h: 2 }, kind: 'cabinet' },
-    { id: 4, room: 0, rect: { x: 3, y: 18, w: 1, h: 2 }, kind: 'cabinet' },
-    { id: 5, room: 0, rect: { x: 12, y: 19, w: 2, h: 1 }, kind: 'terminal' },
-    { id: 6, room: 0, rect: { x: 7, y: 18, w: 3, h: 2 }, kind: 'medBed' },
-    { id: 11, room: 0, rect: { x: 6, y: 12, w: 1, h: 1 }, kind: 'ivStand' },
-    { id: 12, room: 0, rect: { x: 14, y: 12, w: 1, h: 1 }, kind: 'plant' },
-    { id: 7, room: 1, rect: { x: 17, y: 3, w: 3, h: 1 }, kind: 'seatRow' },
-    { id: 8, room: 1, rect: { x: 22, y: 3, w: 3, h: 1 }, kind: 'seatRow' },
-    { id: 9, room: 1, rect: { x: 24, y: 6, w: 1, h: 2 }, kind: 'locker' },
-    { id: 10, room: 1, rect: { x: 17, y: 7, w: 1, h: 1 }, kind: 'fuelCell' },
+    { id: 0, room: 0, rect: { x: 3, y: 12, w: 1, h: 1 }, kind: 'plant' },
+    { id: 1, room: 0, rect: { x: 4, y: 12, w: 1, h: 2 }, kind: 'medBed' },
+    { id: 2, room: 0, rect: { x: 5, y: 12, w: 1, h: 1 }, kind: 'nightstand' },
+    { id: 3, room: 0, rect: { x: 6, y: 12, w: 1, h: 2 }, kind: 'medBed' },
+    { id: 4, room: 0, rect: { x: 7, y: 12, w: 1, h: 1 }, kind: 'ivStand' },
+    { id: 5, room: 0, rect: { x: 8, y: 12, w: 1, h: 2 }, kind: 'medBed' },
+    { id: 6, room: 0, rect: { x: 11, y: 12, w: 3, h: 2 }, kind: 'scanner' },
+    { id: 7, room: 0, rect: { x: 3, y: 15, w: 1, h: 1 }, kind: 'cabinet' },
+    { id: 8, room: 0, rect: { x: 3, y: 16, w: 1, h: 1 }, kind: 'cabinet' },
+    { id: 9, room: 0, rect: { x: 3, y: 18, w: 1, h: 1 }, kind: 'sink' },
+    { id: 10, room: 0, rect: { x: 12, y: 18, w: 2, h: 2 }, kind: 'terminal' },
+    // Escape pod: seat rows either side of the airlock hatch, lockers, a fuel cell.
+    { id: 11, room: 1, rect: { x: 17, y: 3, w: 3, h: 1 }, kind: 'seatRow' },
+    { id: 12, room: 1, rect: { x: 22, y: 3, w: 3, h: 1 }, kind: 'seatRow' },
+    { id: 13, room: 1, rect: { x: 24, y: 6, w: 1, h: 2 }, kind: 'locker' },
+    { id: 14, room: 1, rect: { x: 17, y: 7, w: 1, h: 1 }, kind: 'fuelCell' },
   ];
   for (const p of props) rect(p.rect, OBSTACLE, p.room);
 
-  const astronauts = [{ x: 11 * CELL + 6, y: 16 * CELL + 9 }];
+  const astronauts = [{ x: 9 * CELL + 7, y: 16 * CELL + 6 }];
   const geometry: WorldGeometry = {
     width, height, cells, roomOf,
     rooms: [medbay, pod], doors,

@@ -11,7 +11,9 @@ import { geometryProblems } from '../../gen/validate';
 import { drawAstronaut } from './astronaut';
 import { LOW_WALL_H, PLAYER_SUIT, CREW_SUITS, ROOM_THEMES, WALL_H } from './palette';
 import { drawPropAnimated, drawPropStatic, frameOf, propHeight } from './props';
-import { doorGeom, drawDoor, paintRun, wallHeights, wallRuns } from './walls';
+import { doorGeom, drawDoor, fixturePlan, paintRun, wallHeights, wallRuns } from './walls';
+import { ASTRONAUT_HALF_W, ASTRONAUT_HEIGHT } from './astronaut';
+import { CHAR_H } from './palette';
 
 /** Recording stand-in for CanvasRenderingContext2D (gradients included). */
 function fakeCtx() {
@@ -105,7 +107,7 @@ describe('3/4 wall model', () => {
 
 describe('art painters', () => {
   it('every prop kind the generator can place has a height and draws without errors', () => {
-    const kinds = new Set([...Object.values(PROP_KINDS).flat(), 'plant', 'ivStand']);
+    const kinds = new Set([...Object.values(PROP_KINDS).flat(), 'plant', 'ivStand', 'nightstand', 'sink']);
     for (const kind of kinds) {
       expect(propHeight(kind)).toBeGreaterThan(0);
       for (const theme of Object.values(ROOM_THEMES)) {
@@ -136,6 +138,65 @@ describe('art painters', () => {
     for (const m of maps().slice(0, 20)) {
       for (const r of wallRuns(m.geometry, m.logical)) paintRun(fakeCtx().ctx, r, 40);
       for (const d of m.geometry.doors) for (const o of [0, 0.5, 1]) drawDoor(fakeCtx().ctx, doorGeom(d, m.geometry, 40), o, o === 0, 40, 1);
+    }
+  });
+});
+
+describe('world scale (docs/world-scale.md)', () => {
+  it('astronaut is about 1.55 m tall and narrow enough for a 2 m doorway with room to spare', () => {
+    expect(ASTRONAUT_HEIGHT).toBe(25);
+    expect(CHAR_H).toBe(25);
+    expect(ASTRONAUT_HEIGHT / 16).toBeCloseTo(1.55, 1);
+    expect((ASTRONAUT_HALF_W * 2) / 16).toBeLessThan(0.85); // arms included
+    expect(WALL_H / 16).toBeCloseTo(2.4, 1); // walls are taller than the crew
+    expect(WALL_H).toBeGreaterThan(ASTRONAUT_HEIGHT);
+  });
+
+  it('every prop draws within its footprint (no stretched or overflowing furniture)', () => {
+    const kinds = new Set([...Object.values(PROP_KINDS).flat(), 'plant', 'ivStand', 'nightstand', 'sink']);
+    for (const kind of kinds) {
+      for (const rect of [{ x: 2, y: 3, w: 1, h: 1 }, { x: 2, y: 3, w: 1, h: 2 }, { x: 2, y: 3, w: 3, h: 1 }, { x: 2, y: 3, w: 2, h: 2 }]) {
+        const xs: number[] = [];
+        const state: Record<string, unknown> = {};
+        const rec = (...a: unknown[]) => { if (typeof a[0] === 'number') xs.push(a[0] as number); };
+        const ctx = new Proxy(state, {
+          get(t, prop: string) {
+            if (prop in t) return t[prop];
+            if (prop.startsWith('create')) return () => ({ addColorStop() {} });
+            if (prop === 'fillRect' || prop === 'roundRect' || prop === 'strokeRect') return rec;
+            return () => {};
+          },
+          set(t, prop: string, v) { t[prop] = v; return true; },
+        }) as unknown as CanvasRenderingContext2D;
+        const s = 48;
+        drawPropStatic(ctx, kind, frameOf({ id: 0, room: 0, rect, kind }, s), ROOM_THEMES.medbay!, 1);
+        for (const x of xs) {
+          expect(x, `${kind} ${rect.w}x${rect.h}`).toBeGreaterThanOrEqual(rect.x * s - s * 0.35);
+          expect(x, `${kind} ${rect.w}x${rect.h}`).toBeLessThanOrEqual((rect.x + rect.w) * s + s * 0.1);
+        }
+      }
+    }
+  });
+});
+
+describe('composition', () => {
+  it('beds backed against a wall get a vitals unit above them; the pod room gets its hatch', () => {
+    const m = makePrototypeMap();
+    const plan = fixturePlan(m.geometry, m.logical);
+    const W = m.geometry.width;
+    for (const p of m.geometry.props.filter((pp) => pp.kind === 'medBed')) {
+      expect(plan.get((p.rect.y - 1) * W + p.rect.x)?.kind).toBe('vitals');
+    }
+    expect([...plan.values()].some((f) => f.kind === 'hatch')).toBe(true);
+    expect([...plan.values()].some((f) => f.kind === 'equipment')).toBe(true); // over the diagnostic pod
+  });
+
+  it('fixtures are only planned on real back-wall cells (81 maps)', () => {
+    for (const m of maps()) {
+      for (const [i, f] of fixturePlan(m.geometry, m.logical)) {
+        expect(m.geometry.cells[i], `${m.seedCode} ${f.kind}`).toBe(WALL);
+        expect(open(m.geometry.cells[i + m.geometry.width]!)).toBe(true); // open floor in front of it
+      }
     }
   });
 });

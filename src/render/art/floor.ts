@@ -1,10 +1,10 @@
 // Floor layer: materials per room, corridor plating, thresholds, stencils, baked light and shadow.
 // Rendered once per map and scale into an offscreen canvas.
 
-import { CELL, CORRIDOR, DOOR, FLOOR, OBSTACLE, WALL, type Rect, type WorldGeometry } from '../../gen/geometry';
+import { CELL, CORRIDOR, DOOR, FLOOR, OBSTACLE, WALL, type Door, type Prop, type Rect, type WorldGeometry } from '../../gen/geometry';
 import type { LogicalMap } from '../../core/types';
 import { CORRIDOR_THEME, hash2, mix, themeFor, WALL_H, type RoomTheme } from './palette';
-import { propHeight } from './props';
+import { propBody } from './props';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -140,7 +140,6 @@ const overlaps = (r: CellRegion, x0: number, y0: number, x1: number, y1: number)
  */
 export function paintFloor(ctx: Ctx, g: WorldGeometry, map: LogicalMap, cellPx: number, region: CellRegion = { x0: 0, y0: 0, x1: g.width, y1: g.height }): void {
   const s = cellPx;
-  const k = s / CELL;
   const { width, height, cells, roomOf } = g;
   const rx0 = Math.max(0, region.x0), ry0 = Math.max(0, region.y0), rx1 = Math.min(width, region.x1), ry1 = Math.min(height, region.y1);
   for (let cy = ry0; cy < ry1; cy++) {
@@ -186,8 +185,38 @@ export function paintFloor(ctx: Ctx, g: WorldGeometry, map: LogicalMap, cellPx: 
   // Per-room decor: stencil, accent markings, light pool and soft edge shading.
   g.rooms.forEach((r, id) => {
     if (!overlaps(region, r.x, r.y, r.x + r.w, r.y + r.h)) return;
-    roomDecor(ctx, r, themeFor(map.rooms[id]!.type), map.rooms[id]!.type, s);
+    roomDecor(ctx, r, themeFor(map.rooms[id]!.type), map.rooms[id]!.type, s, g.doors.filter((d) => d.room === id), g.props.filter((p) => p.room === id));
   });
+
+  // Corridors: a recessed centre grating strip running along each corridor piece.
+  for (const c of g.corridors) {
+    const rr = c.rect;
+    if (!overlaps(region, rr.x, rr.y, rr.x + rr.w, rr.y + rr.h)) continue;
+    const gw = s * 0.5;
+    const gx = c.vertical ? (rr.x + rr.w / 2) * s - gw / 2 : rr.x * s;
+    const gy = c.vertical ? rr.y * s : (rr.y + rr.h / 2) * s - gw / 2;
+    const gwid = c.vertical ? gw : rr.w * s, ghei = c.vertical ? rr.h * s : gw;
+    ctx.fillStyle = '#3b3f46';
+    ctx.fillRect(gx, gy, gwid, ghei);
+    ctx.fillStyle = '#6e737b';
+    const step = s * 0.12;
+    if (c.vertical) for (let yy = gy; yy < gy + ghei; yy += step) ctx.fillRect(gx + 1, yy, gwid - 2, step * 0.45);
+    else for (let xx = gx; xx < gx + gwid; xx += step) ctx.fillRect(xx, gy + 1, step * 0.45, ghei - 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    if (c.vertical) ctx.fillRect(gx, gy, 1, ghei); else ctx.fillRect(gx, gy, gwid, 1);
+  }
+
+  // Doorways: warm light spills a little way into rooms and corridors ("go here").
+  for (const d of g.doors) {
+    const xs = d.cells.map(([cx]) => cx), ys = d.cells.map(([, cy]) => cy);
+    if (!overlaps({ x0: region.x0 - 3, y0: region.y0 - 3, x1: region.x1 + 3, y1: region.y1 + 3 }, Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1)) continue;
+    const cx = ((Math.min(...xs) + Math.max(...xs) + 1) / 2) * s, cy = ((Math.min(...ys) + Math.max(...ys) + 1) / 2) * s;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 2.2);
+    glow.addColorStop(0, 'rgba(255,236,200,0.26)');
+    glow.addColorStop(1, 'rgba(255,236,200,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - s * 2.2, cy - s * 2.2, s * 4.4, s * 4.4);
+  }
 
   // Baked shadows from the north-west key light: walls and props cast soft shadows to the south-east.
   // Drawn sharp onto one small offscreen layer (region + 1-cell margin so blurs meet seamlessly
@@ -211,8 +240,12 @@ export function paintFloor(ctx: Ctx, g: WorldGeometry, map: LogicalMap, cellPx: 
   const shadowRegion = { x0: lx0, y0: ly0, x1: rx1 + m, y1: ry1 + m };
   for (const p of g.props) {
     if (!overlaps(shadowRegion, p.rect.x, p.rect.y, p.rect.x + p.rect.w + 1, p.rect.y + p.rect.h + 1)) continue;
-    const off = propHeight(p.kind) * k * 0.35;
-    lc.fillRect(p.rect.x * s + off * 0.7, p.rect.y * s + off * 0.5, p.rect.w * s, p.rect.h * s);
+    // Shadow of the real-size object (not the whole footprint), cast to the south-east.
+    const b = propBody(p, s);
+    const off = Math.min(b.h, s * 1.2) * 0.3;
+    lc.beginPath();
+    lc.roundRect(b.x + off * 0.7, b.y + off * 0.4, b.w, b.d, s * 0.08);
+    lc.fill();
   }
   ctx.save();
   ctx.globalAlpha = 0.28;
@@ -222,53 +255,106 @@ export function paintFloor(ctx: Ctx, g: WorldGeometry, map: LogicalMap, cellPx: 
   void WALL_H;
 }
 
-function roomDecor(ctx: Ctx, r: Rect, t: RoomTheme, type: string, s: number): void {
+function roomDecor(ctx: Ctx, r: Rect, t: RoomTheme, type: string, s: number, doors: readonly Door[], props: readonly Prop[]): void {
   const x = r.x * s, y = r.y * s, w = r.w * s, h = r.h * s;
-  // Light pool (warm/cool by room) and darker edges: depth without glow.
-  const cxp = x + w * 0.45, cyp = y + h * 0.45;
-  const pool = ctx.createRadialGradient(cxp, cyp, 0, cxp, cyp, Math.max(w, h) * 0.75);
-  pool.addColorStop(0, hexA(t.light, 0.22));
-  pool.addColorStop(0.6, hexA(t.light, 0.05));
-  pool.addColorStop(1, 'rgba(30,22,40,0.16)');
+  // Perimeter band: a darker material strip along the walls with an inner trim line.
+  const band = s * 0.38;
+  ctx.fillStyle = mix(t.floorLine, '#1a1520', 0.12);
+  ctx.fillRect(x, y, w, band); ctx.fillRect(x, y + h - band, w, band);
+  ctx.fillRect(x, y, band, h); ctx.fillRect(x + w - band, y, band, h);
+  ctx.fillStyle = mix(t.accent, '#ffffff', 0.3);
+  ctx.globalAlpha = 0.5;
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineWidth = Math.max(1, s * 0.03);
+  ctx.strokeRect(x + band + 1, y + band + 1, w - band * 2 - 2, h - band * 2 - 2);
+  ctx.globalAlpha = 1;
+
+  // Light: a warm pool under the ceiling light, a band of cove light near the back wall, dark corners.
+  const cxp = x + w * 0.5, cyp = y + h * 0.48;
+  const pool = ctx.createRadialGradient(cxp, cyp, 0, cxp, cyp, Math.max(w, h) * 0.7);
+  pool.addColorStop(0, hexA(t.light, 0.28));
+  pool.addColorStop(0.55, hexA(t.light, 0.06));
+  pool.addColorStop(1, 'rgba(30,22,40,0.2)');
   ctx.fillStyle = pool;
   ctx.fillRect(x, y, w, h);
+  const cove = ctx.createLinearGradient(0, y, 0, y + s * 2.2);
+  cove.addColorStop(0, 'rgba(255,232,190,0.2)');
+  cove.addColorStop(1, 'rgba(255,232,190,0)');
+  ctx.fillStyle = cove;
+  ctx.fillRect(x, y, w, s * 2.2);
 
-  // Room-type markings.
+  const doorInner = doors.map((d) => {
+    const dx = Math.min(...d.cells.map(([cx]) => cx)), dy = Math.min(...d.cells.map(([, cy]) => cy));
+    const vertical = d.side === 'E' || d.side === 'W';
+    const px = vertical ? (d.side === 'W' ? r.x : r.x + r.w - 1) : dx;
+    const py = vertical ? dy : (d.side === 'N' ? r.y : r.y + r.h - 1);
+    return { x: (px + (vertical ? 0.5 : 1)) * s, y: (py + (vertical ? 1 : 0.5)) * s };
+  });
+
   if (type === 'medbay') {
-    // A red cross inset in the floor and a teal walkway band.
-    const c = Math.min(w, h) * 0.12;
-    ctx.fillStyle = 'rgba(214,69,69,0.35)';
-    ctx.fillRect(x + w * 0.5 - c * 0.35, y + h * 0.55 - c, c * 0.7, c * 2);
-    ctx.fillRect(x + w * 0.5 - c, y + h * 0.55 - c * 0.35, c * 2, c * 0.7);
-    ctx.fillStyle = 'rgba(42,157,143,0.18)';
-    ctx.fillRect(x, y + h - s * 1.4, w, s * 0.18);
+    // Bed bay: a calm tinted zone under the beds along the back wall.
+    const beds = props.filter((p) => p.kind === 'medBed' && p.rect.y === r.y);
+    if (beds.length) {
+      const bx0 = Math.min(...beds.map((p) => p.rect.x)) - 0.4, bx1 = Math.max(...beds.map((p) => p.rect.x + p.rect.w)) + 0.4;
+      const depth = Math.max(...beds.map((p) => p.rect.h)) + 0.5;
+      ctx.fillStyle = 'rgba(42,157,143,0.12)';
+      ctx.beginPath(); ctx.roundRect(bx0 * s, y + band, (bx1 - bx0) * s, depth * s, s * 0.15); ctx.fill();
+      ctx.strokeStyle = 'rgba(42,157,143,0.35)'; ctx.lineWidth = Math.max(1, s * 0.025);
+      ctx.setLineDash([s * 0.18, s * 0.12]);
+      ctx.beginPath(); ctx.moveTo(bx0 * s, y + band + depth * s); ctx.lineTo(bx1 * s, y + band + depth * s); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // Treatment emblem: a ring with a cross, inlaid at the room's heart.
+    const ex = x + w * 0.5, ey = y + h * 0.6, R = Math.min(w, h) * 0.2;
+    ctx.strokeStyle = 'rgba(42,157,143,0.45)'; ctx.lineWidth = s * 0.1;
+    ctx.beginPath(); ctx.arc(ex, ey, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(42,157,143,0.25)'; ctx.lineWidth = s * 0.04;
+    ctx.beginPath(); ctx.arc(ex, ey, R * 1.25, 0, Math.PI * 2); ctx.stroke();
+    const c = R * 0.55;
+    ctx.fillStyle = 'rgba(214,69,69,0.42)';
+    ctx.fillRect(ex - c * 0.32, ey - c, c * 0.64, c * 2); ctx.fillRect(ex - c, ey - c * 0.32, c * 2, c * 0.64);
+    // Leading line from each door to the emblem.
+    ctx.strokeStyle = 'rgba(42,157,143,0.4)'; ctx.lineWidth = s * 0.07; ctx.lineCap = 'round';
+    for (const d of doorInner) {
+      ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(ex + (d.x > ex ? R * 1.25 : -R * 1.25), d.y); ctx.lineTo(ex + (d.x > ex ? R * 1.25 : -R * 1.25), ey); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
   } else if (type === 'escapePod') {
-    // Orange launch chevrons pointing at the console.
+    // Launch bay: hazard border, a launch circle under the console, chevrons pointing at the hatch.
+    const hb = s * 0.18;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x + band, y + band, w - band * 2, h - band * 2); ctx.rect(x + band + hb, y + band + hb, w - band * 2 - hb * 2, h - band * 2 - hb * 2);
+    ctx.clip('evenodd');
+    ctx.fillStyle = '#2b2a2e'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#e3a72f';
+    for (let i = -h; i < w + h; i += s * 0.5) {
+      ctx.beginPath(); ctx.moveTo(x + i, y + h); ctx.lineTo(x + i + s * 0.25, y + h); ctx.lineTo(x + i + s * 0.25 + h, y); ctx.lineTo(x + i + h, y); ctx.fill();
+    }
+    ctx.restore();
+    const cx = x + w / 2;
     ctx.fillStyle = 'rgba(226,112,29,0.55)';
     for (let i = 0; i < 3; i++) {
-      const cy = y + h * 0.78 - i * s * 0.55, cx = x + w / 2;
+      const cy = y + h * 0.82 - i * s * 0.6;
       ctx.beginPath();
-      ctx.moveTo(cx - s * 0.9, cy);
-      ctx.lineTo(cx, cy - s * 0.45);
-      ctx.lineTo(cx + s * 0.9, cy);
-      ctx.lineTo(cx + s * 0.9, cy + s * 0.18);
-      ctx.lineTo(cx, cy - s * 0.27);
-      ctx.lineTo(cx - s * 0.9, cy + s * 0.18);
+      ctx.moveTo(cx - s * 0.8, cy); ctx.lineTo(cx, cy - s * 0.4); ctx.lineTo(cx + s * 0.8, cy);
+      ctx.lineTo(cx + s * 0.8, cy + s * 0.16); ctx.lineTo(cx, cy - s * 0.24); ctx.lineTo(cx - s * 0.8, cy + s * 0.16);
       ctx.fill();
     }
+    ctx.strokeStyle = 'rgba(226,112,29,0.6)'; ctx.lineWidth = s * 0.06;
+    ctx.beginPath(); ctx.arc(cx, y + h * 0.42, s * 0.9, 0, Math.PI * 2); ctx.stroke();
   } else if (type === 'engine' || type === 'reactor' || type === 'cargo') {
-    ctx.strokeStyle = 'rgba(227,167,47,0.5)';
+    ctx.strokeStyle = 'rgba(227,167,47,0.55)';
     ctx.lineWidth = s * 0.08;
     ctx.setLineDash([s * 0.3, s * 0.2]);
-    ctx.strokeRect(x + s * 0.6, y + s * 0.6, w - s * 1.2, h - s * 1.2);
+    ctx.strokeRect(x + s * 0.9, y + s * 0.9, w - s * 1.8, h - s * 1.8);
     ctx.setLineDash([]);
   } else if (type === 'crewQuarters') {
     ctx.fillStyle = 'rgba(192,71,58,0.28)';
-    ctx.beginPath();
-    ctx.roundRect(x + w * 0.3, y + h * 0.35, w * 0.4, h * 0.35, s * 0.3);
-    ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x + w * 0.3, y + h * 0.35, w * 0.4, h * 0.35, s * 0.3); ctx.fill();
+    ctx.strokeStyle = 'rgba(240,220,190,0.35)'; ctx.lineWidth = s * 0.04;
+    ctx.beginPath(); ctx.roundRect(x + w * 0.32, y + h * 0.37, w * 0.36, h * 0.31, s * 0.25); ctx.stroke();
   }
-  stencil(ctx, t.sign, x + w / 2, y + h - s * 0.8, s * 0.7, '#1d1a22');
+  stencil(ctx, t.sign, x + w / 2, y + h - band - s * 0.45, s * 0.55, '#1d1a22');
 }
 
 function hexA(hex: string, a: number): string {

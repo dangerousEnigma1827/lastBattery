@@ -82,7 +82,7 @@ export class GameController {
     this.input.clear();
     const { viewW, viewH, room } = this.view();
     const g = this.session.map.geometry;
-    snapCamera(this.camera, this.session.pos, viewW, viewH, g.width * CELL, g.height * CELL, room);
+    snapCamera(this.camera, this.cameraTarget(this.session.pos), viewW, viewH, g.width * CELL, g.height * CELL, room);
     this.publish(true);
   }
 
@@ -112,13 +112,19 @@ export class GameController {
   }
 
   private cellPx(): number {
-    return Math.max(28, Math.min(64, Math.round(Math.min(innerWidth / 24, innerHeight / 15))));
+    // About 21 x 12.5 cells on screen (docs/world-scale.md), readable on small and large windows.
+    return Math.max(34, Math.min(72, Math.round(Math.min(innerWidth / 21, innerHeight / 12.5))));
   }
   private view() {
     const k = this.cellPx() / CELL;
     // Headroom so the HUD (top row, prompt at the bottom) never covers the ship's edge rooms.
     const room = { top: (innerWidth < 720 ? 250 : 140) / k, bottom: 110 / k };
     return { viewW: innerWidth / k, viewH: innerHeight / k, room };
+  }
+
+  /** In 3/4 everything rises northwards (walls, furniture), so frame a little north of the feet. */
+  private cameraTarget(p: { x: number; y: number }) {
+    return { x: p.x, y: p.y - (this.art ? 2 * CELL : 0) };
   }
 
   private readonly onResize = () => {
@@ -196,7 +202,7 @@ export class GameController {
     const k = px / CELL;
     const { viewW, viewH, room } = this.view();
     const g = s.map.geometry;
-    followCamera(this.camera, s.pos, this.running ? dt : 0, viewW, viewH, g.width * CELL, g.height * CELL, room);
+    followCamera(this.camera, this.cameraTarget(s.pos), this.running ? dt : 0, viewW, viewH, g.width * CELL, g.height * CELL, room);
     const dpr = this.canvas.width / innerWidth;
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
