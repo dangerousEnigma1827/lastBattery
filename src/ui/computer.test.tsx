@@ -28,15 +28,38 @@ describe("ship's computer explainer: every number comes from the solver", () => 
     }
   });
 
-  it('renders the computed numbers', () => {
+  it('renders the computed numbers and the formulation, visible without any extra click', () => {
     const html = renderToStaticMarkup(<ShipsComputer onBack={() => {}} />).replace(/<!-- -->/g, '');
     expect(html).toContain(`<b>${f.exp.statesReached}</b>`);
     expect(html).toContain(`<b>${f.best.rescued} rescued</b>`);
     expect(html).toContain(`drops to <b>${f.afterMedbay!.rescued}</b>`);
-    expect(html).toContain(`Escaping alone would cost ${f.podNobody}`);
-    // The table has one row per reachable canonical rescue set and highlights the answer cell.
-    expect((html.match(/class="answer"/g) ?? []).length).toBe(1);
-    expect(html).toContain('Dynamic Programming');
     expect(html).toContain('optimal substructure');
+    // The formulation is always on screen (no <details>, no button).
+    for (const t of ['dp[room][R]', 'dp[Cryo Bay][∅] = 0', 'max |R| with dp[Escape Pod][R] ≤ B', 'BFS', 'V × ∏(cᵣ + 1)']) expect(html).toContain(t);
+    expect(html).not.toContain('<details');
+    expect(html).not.toContain('For CS students');
+    // The simulation (the live DP table) is part of the screen itself.
+    expect(html).toContain('class="dpsim');
+    expect(html).toContain(`of ${f.exp.statesReached} states settled`);
+  });
+});
+
+describe('mission briefing: the DP for the map you are about to play', () => {
+  it('shows this map’s real table size, answer and formulation, before every run', async () => {
+    const { Briefing } = await import('./Briefing');
+    const { GameSession } = await import('../game/session');
+    const { generateMap } = await import('../gen/generate');
+    const { mapTrace } = await import('../core/dpTrace');
+    const { popcount } = await import('../core/solver');
+    for (const seed of [11n, 12n, 13n]) {
+      const g = generateMap(seed, 'normal');
+      const t = mapTrace(g.logical);
+      const html = renderToStaticMarkup(<Briefing session={new GameSession(g)} onStart={() => {}} onMainMenu={() => {}} />).replace(/<!-- -->/g, '');
+      expect(html).toContain(`of ${t.order.length.toLocaleString('en-US')} states settled`);
+      expect(html).toContain(`<b>${popcount(t.answer!.mask)} of ${g.logical.astronauts.length}</b>`);
+      expect(html).toContain(`<b>${g.solution.remaining}</b> battery left`);
+      expect(html).toContain('dp[room][R]');
+      expect(popcount(t.answer!.mask)).toBe(g.solution.rescued);
+    }
   });
 });

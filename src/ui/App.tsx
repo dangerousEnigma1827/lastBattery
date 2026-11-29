@@ -11,6 +11,7 @@ import { Airlock, ShipBackdrop } from './art';
 import { ShipMap } from './ShipMap';
 import { Debrief, DebriefBoundary } from './Debrief';
 import { ShipsComputer } from './Computer';
+import { Briefing } from './Briefing';
 import { SoundSettings } from './SoundSettings';
 import { audio } from '../audio/engine';
 
@@ -45,16 +46,13 @@ export function App() {
 
   // Screen changes are sound cues; the ambience follows where the player is.
   const prevScreen = useRef(state.screen.name);
-  const prevAttempt = useRef<string | null>(null);
   useEffect(() => {
     const from = prevScreen.current, to = state.screen.name;
     prevScreen.current = to;
-    const key = state.run ? `${state.run.seed}|${state.run.attempt}|${state.run.difficulty}` : null;
-    const newRun = key !== null && key !== prevAttempt.current;
-    prevAttempt.current = key;
-    audio.setAmbience(['playing', 'paused', 'map', 'confirm'].includes(to) || (to === 'sound' && state.run && from === 'paused') ? 'ship' : 'menu');
+    audio.setAmbience(['playing', 'paused', 'map', 'confirm', 'briefing'].includes(to) || (to === 'sound' && state.run && from === 'paused') ? 'ship' : 'menu');
     if (from === to) return;
-    if (to === 'playing' && newRun) audio.play('missionStart');
+    if (to === 'briefing') audio.play('debriefOpen');
+    else if (to === 'playing' && (from === 'briefing' || from === 'menu')) audio.play('missionStart');
     else if (to === 'paused' && from === 'playing') audio.play('pause');
     else if (to === 'playing' && (from === 'paused' || from === 'confirm')) audio.play('resume');
     else if (to === 'map' || to === 'computer') audio.play('terminalOn');
@@ -127,6 +125,7 @@ export function App() {
       )}
       {scr.name === 'instructions' && <Instructions onBack={() => dispatch({ type: 'BACK' })} onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })} />}
       {scr.name === 'computer' && <ShipsComputer onBack={() => dispatch({ type: 'BACK' })} />}
+      {scr.name === 'briefing' && session && <Briefing key={runKey(state.run)} session={session} onStart={() => dispatch({ type: 'START_MISSION' })} onMainMenu={() => dispatch({ type: 'MAIN_MENU' })} />}
       {scr.name === 'sound' && <SoundSettings onBack={() => dispatch({ type: 'BACK' })} />}
       {scr.name === 'paused' && hud && (
         <PauseMenu

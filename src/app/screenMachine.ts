@@ -17,6 +17,8 @@ export type ConfirmAction = 'restart' | 'mainMenu';
 export type Screen =
   | { readonly name: 'menu' }
   | { readonly name: 'instructions'; readonly back: 'menu' | 'paused' }
+  /** The ship's computer solves this map before the run starts (every run). */
+  | { readonly name: 'briefing' }
   | { readonly name: 'playing' }
   | { readonly name: 'paused' }
   | { readonly name: 'map'; readonly back: 'playing' | 'paused' }
@@ -42,6 +44,7 @@ export type AppAction =
   | { readonly type: 'OPEN_DEBRIEF' }
   | { readonly type: 'OPEN_COMPUTER' }
   | { readonly type: 'OPEN_SOUND' }
+  | { readonly type: 'START_MISSION' }
   | { readonly type: 'BACK' }
   | { readonly type: 'PAUSE' }
   | { readonly type: 'RESUME' }
@@ -55,7 +58,12 @@ export type AppAction =
 export const initialAppState: AppState = { screen: { name: 'menu' }, run: null };
 
 const restart = (s: AppState): AppState =>
-  s.run ? { screen: { name: 'playing' }, run: { ...s.run, attempt: s.run.attempt + 1 } } : s;
+  s.run ? { screen: s.run.prototype ? { name: 'playing' } : { name: 'briefing' }, run: { ...s.run, attempt: s.run.attempt + 1 } } : s;
+/** A new run opens on its briefing (the dev prototype room skips it). */
+const startRun = (a: { seed: bigint; difficulty: Difficulty; prototype?: boolean }): AppState => {
+  const run = newRun(a);
+  return { screen: run.prototype ? { name: 'playing' } : { name: 'briefing' }, run };
+};
 const newRun = (a: { seed: bigint; difficulty: Difficulty; prototype?: boolean }): RunConfig =>
   a.prototype ? { seed: a.seed, difficulty: a.difficulty, attempt: 0, prototype: true } : { seed: a.seed, difficulty: a.difficulty, attempt: 0 };
 const toMenu = (): AppState => ({ screen: { name: 'menu' }, run: null });
@@ -65,7 +73,7 @@ export function appReducer(s: AppState, a: AppAction): AppState {
   const scr = s.screen;
   switch (scr.name) {
     case 'menu':
-      if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: newRun(a) };
+      if (a.type === 'NEW_GAME') return startRun(a);
       if (a.type === 'OPEN_INSTRUCTIONS') return { ...s, screen: { name: 'instructions', back: 'menu' } };
       if (a.type === 'OPEN_COMPUTER') return { ...s, screen: { name: 'computer', back: scr } };
       if (a.type === 'OPEN_SOUND') return { ...s, screen: { name: 'sound', back: scr } };
@@ -77,6 +85,10 @@ export function appReducer(s: AppState, a: AppAction): AppState {
     case 'computer':
     case 'sound':
       if (a.type === 'BACK') return { ...s, screen: scr.back };
+      return s;
+    case 'briefing':
+      if (a.type === 'START_MISSION') return { ...s, screen: { name: 'playing' } };
+      if (a.type === 'MAIN_MENU') return toMenu();
       return s;
     case 'playing':
       if (a.type === 'PAUSE') return { ...s, screen: { name: 'paused' } };
@@ -102,14 +114,14 @@ export function appReducer(s: AppState, a: AppAction): AppState {
     case 'gameover':
       if (a.type === 'OPEN_DEBRIEF') return { ...s, screen: { name: 'debrief', back: scr.name } };
       if (a.type === 'RESTART') return restart(s);
-      if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: newRun(a) };
+      if (a.type === 'NEW_GAME') return startRun(a);
       if (a.type === 'MAIN_MENU') return toMenu();
       return s;
     case 'debrief':
       if (a.type === 'BACK') return { ...s, screen: { name: scr.back } };
       if (a.type === 'OPEN_COMPUTER') return { ...s, screen: { name: 'computer', back: scr } };
       if (a.type === 'RESTART') return restart(s);
-      if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: newRun(a) };
+      if (a.type === 'NEW_GAME') return startRun(a);
       if (a.type === 'MAIN_MENU') return toMenu();
       return s;
   }

@@ -108,7 +108,7 @@ export function MainMenu(props: {
               value={seedText}
               aria-invalid={seedError}
               onChange={(e) => { setSeedText(e.target.value); setSeedError(false); }}
-              onKeyDown={(e) => { if (e.key === 'Enter') playSeed(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); playSeed(); } }} // consume it: it must not also press the next screen's button
             />
             <Btn onClick={playSeed}>Play</Btn>
           </div>
