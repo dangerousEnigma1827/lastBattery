@@ -32,6 +32,11 @@ describe('camera', () => {
     expect(Math.abs(lag(30) - lag(144)) / lag(144)).toBeLessThan(0.05);
   });
 
+  it('headroom lets the view extend past the top and bottom edges (room for the HUD)', () => {
+    expect(clampCenter({ x: 500, y: 0 }, 200, 100, 1000, 800, { top: 40, bottom: 0 }).y).toBe(10);
+    expect(clampCenter({ x: 500, y: 9999 }, 200, 100, 1000, 800, { top: 0, bottom: 30 }).y).toBe(780);
+  });
+
   it('snaps on start/restart', () => {
     const cam: Camera = { x: 0, y: 0 };
     snapCamera(cam, { x: 600, y: 300 }, 200, 100, 1000, 800);

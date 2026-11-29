@@ -25,6 +25,7 @@ export function App() {
       onPauseRequest: () => dispatch({ type: 'PAUSE' }),
       onRestartRequest: () => dispatch({ type: 'REQUEST', action: 'restart' }),
     });
+    if (new URLSearchParams(location.search).get('renderer') === 'illustrated') c.renderer = 'illustrated';
     setController(c);
     if (import.meta.env.DEV) (window as unknown as { __lastBattery: unknown }).__lastBattery = { controller: c, get state() { return stateRef.current; } };
     return () => c.destroy();
@@ -37,7 +38,7 @@ export function App() {
   const run: RunConfig | null = state.run;
   useEffect(() => {
     if (controller && run) controller.start(run);
-  }, [controller, run?.seed, run?.difficulty, run?.attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [controller, run?.seed, run?.difficulty, run?.attempt, run?.prototype]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     controller?.setRunning(running);
@@ -60,7 +61,13 @@ export function App() {
       {state.run && hud && <Hud h={hud} />}
 
       {scr.name === 'menu' && (
-        <MainMenu difficulty={difficulty} onDifficulty={chooseDifficulty} onNewGame={(seed) => newGame(seed)} onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })} />
+        <MainMenu
+          difficulty={difficulty}
+          onDifficulty={chooseDifficulty}
+          onNewGame={(seed) => newGame(seed)}
+          onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })}
+          onPrototype={() => dispatch({ type: 'NEW_GAME', seed: 0n, difficulty: 'easy', prototype: true })}
+        />
       )}
       {scr.name === 'instructions' && <Instructions onBack={() => dispatch({ type: 'BACK' })} />}
       {scr.name === 'paused' && hud && (

@@ -13,11 +13,21 @@ export interface Camera {
 export const FOLLOW_RATE = 8; // higher = snappier
 export const DEADZONE: Vec = { x: 12, y: 8 }; // world units
 
-/** Clamps a camera centre so a view of (viewW, viewH) world units stays inside [0, worldW] x [0, worldH]. */
-export function clampCenter(c: Vec, viewW: number, viewH: number, worldW: number, worldH: number): Vec {
-  const axis = (v: number, view: number, world: number) =>
-    view >= world ? world / 2 : Math.min(Math.max(v, view / 2), world - view / 2);
-  return { x: axis(c.x, viewW, worldW), y: axis(c.y, viewH, worldH) };
+/** Extra room (world units) allowed beyond the ship's top and bottom edges, e.g. for the HUD. */
+export interface Headroom {
+  readonly top: number;
+  readonly bottom: number;
+}
+const NO_HEADROOM: Headroom = { top: 0, bottom: 0 };
+
+/**
+ * Clamps a camera centre so a view of (viewW, viewH) world units stays inside
+ * [0, worldW] x [-headroom.top, worldH + headroom.bottom].
+ */
+export function clampCenter(c: Vec, viewW: number, viewH: number, worldW: number, worldH: number, room: Headroom = NO_HEADROOM): Vec {
+  const axis = (v: number, view: number, lo: number, hi: number) =>
+    view >= hi - lo ? (lo + hi) / 2 : Math.min(Math.max(v, lo + view / 2), hi - view / 2);
+  return { x: axis(c.x, viewW, 0, worldW), y: axis(c.y, viewH, -room.top, worldH + room.bottom) };
 }
 
 /** Where the camera wants to be: the target, but only once it leaves the deadzone. */
@@ -27,16 +37,16 @@ export function deadzoneGoal(cam: Vec, target: Vec): Vec {
 }
 
 /** One follow step of `dt` seconds. */
-export function followCamera(cam: Camera, target: Vec, dt: number, viewW: number, viewH: number, worldW: number, worldH: number): void {
-  const goal = clampCenter(deadzoneGoal(cam, target), viewW, viewH, worldW, worldH);
+export function followCamera(cam: Camera, target: Vec, dt: number, viewW: number, viewH: number, worldW: number, worldH: number, room: Headroom = NO_HEADROOM): void {
+  const goal = clampCenter(deadzoneGoal(cam, target), viewW, viewH, worldW, worldH, room);
   const t = 1 - Math.exp(-FOLLOW_RATE * dt);
   cam.x += (goal.x - cam.x) * t;
   cam.y += (goal.y - cam.y) * t;
 }
 
 /** Snap straight to the target (new game / restart): no swoop across the map. */
-export function snapCamera(cam: Camera, target: Vec, viewW: number, viewH: number, worldW: number, worldH: number): void {
-  const c = clampCenter(target, viewW, viewH, worldW, worldH);
+export function snapCamera(cam: Camera, target: Vec, viewW: number, viewH: number, worldW: number, worldH: number, room: Headroom = NO_HEADROOM): void {
+  const c = clampCenter(target, viewW, viewH, worldW, worldH, room);
   cam.x = c.x;
   cam.y = c.y;
 }

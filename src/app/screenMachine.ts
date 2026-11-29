@@ -8,6 +8,8 @@ export interface RunConfig {
   readonly difficulty: Difficulty;
   /** Bumped on every (re)start so the game view knows to rebuild, even for the same seed. */
   readonly attempt: number;
+  /** Phase 5 visual prototype scene instead of a generated map. */
+  readonly prototype?: boolean;
 }
 
 export type ConfirmAction = 'restart' | 'mainMenu';
@@ -28,7 +30,7 @@ export interface AppState {
 }
 
 export type AppAction =
-  | { readonly type: 'NEW_GAME'; readonly seed: bigint; readonly difficulty: Difficulty }
+  | { readonly type: 'NEW_GAME'; readonly seed: bigint; readonly difficulty: Difficulty; readonly prototype?: boolean }
   | { readonly type: 'OPEN_INSTRUCTIONS' }
   | { readonly type: 'BACK' }
   | { readonly type: 'PAUSE' }
@@ -44,6 +46,8 @@ export const initialAppState: AppState = { screen: { name: 'menu' }, run: null }
 
 const restart = (s: AppState): AppState =>
   s.run ? { screen: { name: 'playing' }, run: { ...s.run, attempt: s.run.attempt + 1 } } : s;
+const newRun = (a: { seed: bigint; difficulty: Difficulty; prototype?: boolean }): RunConfig =>
+  a.prototype ? { seed: a.seed, difficulty: a.difficulty, attempt: 0, prototype: true } : { seed: a.seed, difficulty: a.difficulty, attempt: 0 };
 const toMenu = (): AppState => ({ screen: { name: 'menu' }, run: null });
 
 /** Transition table. Any action not listed for the current screen leaves the state unchanged. */
@@ -51,7 +55,7 @@ export function appReducer(s: AppState, a: AppAction): AppState {
   const scr = s.screen;
   switch (scr.name) {
     case 'menu':
-      if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: { seed: a.seed, difficulty: a.difficulty, attempt: 0 } };
+      if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: newRun(a) };
       if (a.type === 'OPEN_INSTRUCTIONS') return { ...s, screen: { name: 'instructions', back: 'menu' } };
       return s;
     case 'instructions':
@@ -74,7 +78,7 @@ export function appReducer(s: AppState, a: AppAction): AppState {
     case 'victory':
     case 'gameover':
       if (a.type === 'RESTART') return restart(s);
-      if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: { seed: a.seed, difficulty: a.difficulty, attempt: 0 } };
+      if (a.type === 'NEW_GAME') return { screen: { name: 'playing' }, run: newRun(a) };
       if (a.type === 'MAIN_MENU') return toMenu();
       return s;
   }

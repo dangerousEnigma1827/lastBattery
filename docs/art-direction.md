@@ -1,0 +1,50 @@
+# Last Battery — Art Direction Brief (visual target v1)
+
+Status: **draft for approval** (Phase 5 visual prototype). Built with the `create-game-assets` brief.
+
+## Game frame
+
+- **Player fantasy:** the last suit with power, walking a lived-in working ship and deciding who gets out.
+- **Core verbs:** walk, enter rooms (costs battery), rescue (costs battery), launch.
+- **Renderer:** Canvas 2D, hand-coded illustration. No engine, no sprite sheets needed for the prototype.
+- **Camera / view:** 3/4 top-down. The floor is seen from above without foreshortening, heights are drawn straight up, and the camera looks north. One projection everywhere: `screen = (x, y − height)`.
+- **Scale:** one cell is 28–64 px on screen. An astronaut is about 1.7 cells tall, a full wall 1.4 cells and a front (cut-away) wall 0.35 cells.
+
+## Visual system
+
+| Axis | Rule |
+|---|---|
+| Shape | Rounded and friendly for crew and suits; chamfered, bolted and practical for the ship. No sharp sci-fi spikes. |
+| Silhouette | Astronaut = large round helmet + visor + backpack + stubby limbs. Facing must read from the visor and backpack alone. |
+| Value | Three bands: dark (wall tops, shadows), mid (floors, machinery), light (wall panels, suits). Characters are the lightest or most saturated thing in their area. |
+| Colour | Warm ivory hull panels; each room has its own floor material and one accent colour. Accents are used sparingly: hazard amber, medical red, signal teal. |
+| Edge | Clean vector shapes, soft 1-px darker outlines on characters only; bevel highlights on top edges instead of outlines on the environment. |
+| Material | Painted composite panels (matte), brushed steel (fine streaks), rubber and vinyl floors (flat with subtle wear), glass (cool reflection band), cloth (soft gradient). |
+| Light | One key light from the north-west, warm (#fff1d6). Shadows fall to the south-east, soft. Room light pools are baked into floors; glow only on screens, status LEDs and the pod. |
+| Detail | Highest near the player's path: back walls (screens, signs, pipes), props and characters. Floors are quiet. |
+| Motion | Calm and weighty: breathing, slow fans, scrolling monitors, a gentle walk bob. One satisfying beam on rescue. |
+
+### Palette roles
+
+| Role | Swatch |
+|---|---|
+| Hull panel / shade / baseboard | `#ebe4d6` / `#cfc6b4` / `#8b8274` |
+| Wall top (steel) / bevel / edge | `#5f656e` / `#8d949d` / `#33373d` |
+| Space | `#160f2a` → `#07080f` with sparse stars |
+| Hazard amber | `#e3a72f` |
+| Medical red / teal | `#d64545` / `#2a9d8f` |
+| Player suit / accent / visor | `#f5f2ea` / `#e2701d` / amber `#ffc766 → #9c4f0f` |
+
+### Room identities (floor · accent)
+
+Medbay mint tile · teal + red cross · Engine diamond plate · hazard amber · Reactor copper grating · orange under-glow · Control walnut panels · brass · Comms terracotta rubber · signal teal · Lab sage vinyl · violet · Storage ochre-painted steel · stencil black · Cargo worn yellow steel · amber · Crew quarters warm wood · rug red · Cryo frost tile · ice blue · Escape pod white with orange chevrons.
+
+### Explicit exclusions
+
+No black-and-neon-blue default look, glowing outlines around everything, flat untextured rectangles, generic HUD-style dashboards painted on walls, or Among Us shapes, colours and characters (our visor is amber and wide, the helmet is separate from the body, and there's a visible battery backpack).
+
+## Technical contract
+
+- Static pieces (floors, wall runs, props) are pre-rendered once per map and scale into cached canvases. Only characters, doors, screens and particles draw every frame.
+- Draw order: floors → (walls, doors, props, characters) sorted by base y → occluded-character silhouettes → particles → vignette.
+- Collision is unchanged: only the feet box collides; everything drawn above the feet is visual.

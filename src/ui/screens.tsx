@@ -16,6 +16,7 @@ export function MainMenu(props: {
   onDifficulty(d: Difficulty): void;
   onNewGame(seed?: bigint): void;
   onInstructions(): void;
+  onPrototype?(): void;
 }) {
   const ref = useModal<HTMLDivElement>();
   const [seedText, setSeedText] = useState('');
@@ -45,6 +46,9 @@ export function MainMenu(props: {
           <button className="primary" data-autofocus onClick={() => props.onNewGame()}>New Game</button>
           <button onClick={props.onInstructions}>How to play</button>
         </div>
+        {props.onPrototype && (
+          <button className="link" onClick={props.onPrototype}>✦ Visual prototype (Phase 5 preview)</button>
+        )}
         <details className="seed">
           <summary>Play a specific map (seed)</summary>
           <div className="seed-row">

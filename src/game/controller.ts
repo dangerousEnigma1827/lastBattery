@@ -5,6 +5,8 @@
 import type { RunConfig } from '../app/screenMachine';
 import { generateMap } from '../gen/generate';
 import { CELL } from '../gen/geometry';
+import { makePrototypeMap } from '../gen/prototype';
+import { IllustratedRenderer } from '../render/art/scene';
 import { drawDynamic, drawStatic, type Floater } from '../render/greybox';
 import { followCamera, snapCamera, type Camera } from './camera';
 import { buildHud, sameHud, type HudSnapshot } from './hud';
@@ -27,6 +29,9 @@ export class GameController {
   private readonly camera: Camera = { x: 0, y: 0 };
   private readonly floaters: Floater[] = [];
   private session: GameSession | null = null;
+  private art: IllustratedRenderer | null = null;
+  /** 'illustrated' = Phase 5 renderer; 'greybox' = Phase 3 renderer. */
+  renderer: 'greybox' | 'illustrated' = 'greybox';
   private run: RunConfig | null = null;
   private running = false;
   private debug = false;
@@ -66,7 +71,8 @@ export class GameController {
   /** Builds the map for this run (deterministic from seed + difficulty) and resets everything. */
   start(run: RunConfig): void {
     this.run = run;
-    this.session = new GameSession(generateMap(run.seed, run.difficulty));
+    this.session = new GameSession(run.prototype ? makePrototypeMap() : generateMap(run.seed, run.difficulty));
+    this.art = run.prototype || this.renderer === 'illustrated' ? new IllustratedRenderer(this.session) : null;
     this.floaters.length = 0;
     this.staticLayer = null;
     this.accumulator = 0;
@@ -74,9 +80,9 @@ export class GameController {
     this.endFired = false;
     this.deduction = null;
     this.input.clear();
-    const { viewW, viewH } = this.view();
+    const { viewW, viewH, room } = this.view();
     const g = this.session.map.geometry;
-    snapCamera(this.camera, this.session.pos, viewW, viewH, g.width * CELL, g.height * CELL);
+    snapCamera(this.camera, this.session.pos, viewW, viewH, g.width * CELL, g.height * CELL, room);
     this.publish(true);
   }
 
@@ -110,7 +116,9 @@ export class GameController {
   }
   private view() {
     const k = this.cellPx() / CELL;
-    return { viewW: innerWidth / k, viewH: innerHeight / k };
+    // Headroom so the HUD (top row, prompt at the bottom) never covers the ship's edge rooms.
+    const room = { top: (innerWidth < 720 ? 250 : 140) / k, bottom: 110 / k };
+    return { viewW: innerWidth / k, viewH: innerHeight / k, room };
   }
 
   private readonly onResize = () => {
@@ -152,7 +160,8 @@ export class GameController {
 
   private readonly frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.25, (now - this.last) / 1000);
+    // A slow frame (tab switch, first raster) just slows time briefly; it never makes the player jump.
+    const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const s = this.session;
     if (!s) return;
@@ -185,16 +194,31 @@ export class GameController {
 
     const px = this.cellPx();
     const k = px / CELL;
-    const { viewW, viewH } = this.view();
+    const { viewW, viewH, room } = this.view();
     const g = s.map.geometry;
-    followCamera(this.camera, s.pos, this.running ? dt : 0, viewW, viewH, g.width * CELL, g.height * CELL);
+    followCamera(this.camera, s.pos, this.running ? dt : 0, viewW, viewH, g.width * CELL, g.height * CELL, room);
     const dpr = this.canvas.width / innerWidth;
     const ctx = this.ctx;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#070a10';
     ctx.fillRect(0, 0, innerWidth, innerHeight);
-    ctx.translate(Math.round(innerWidth / 2 - this.camera.x * k), Math.round(innerHeight / 2 - this.camera.y * k));
-    ctx.drawImage(this.ensureStatic(px), 0, 0);
-    drawDynamic(ctx, s, { cellPx: px, debug: this.debug, floaters: this.floaters, time: this.elapsed, alpha: this.running ? this.accumulator / TICK : 1 });
+    const ox = Math.round(innerWidth / 2 - this.camera.x * k), oy = Math.round(innerHeight / 2 - this.camera.y * k);
+    ctx.translate(ox, oy);
+    const alpha = this.running ? this.accumulator / TICK : 1;
+    if (this.art) {
+      this.art.draw(ctx, {
+        cellPx: px, time: this.elapsed, dt: this.running ? dt : 0, alpha, floaters: this.floaters,
+        view: { x0: -ox, y0: -oy, x1: innerWidth - ox, y1: innerHeight - oy },
+      });
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const v = ctx.createRadialGradient(innerWidth / 2, innerHeight / 2, Math.min(innerWidth, innerHeight) * 0.35, innerWidth / 2, innerHeight / 2, Math.max(innerWidth, innerHeight) * 0.75);
+      v.addColorStop(0, 'rgba(10,6,20,0)');
+      v.addColorStop(1, 'rgba(10,6,20,0.45)');
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, innerWidth, innerHeight);
+    } else {
+      ctx.drawImage(this.ensureStatic(px), 0, 0);
+      drawDynamic(ctx, s, { cellPx: px, debug: this.debug, floaters: this.floaters, time: this.elapsed, alpha });
+    }
   };
 }

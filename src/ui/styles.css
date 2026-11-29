@@ -122,6 +122,7 @@ button {
 }
 button:hover { background: #273449; }
 button.primary { background: #0c4a6e; border-color: var(--accent); }
+button.link { background: none; border: 0; color: var(--gold); padding: 0.6em 0; margin-top: 0.6em; text-align: left; }
 button.primary:hover { background: #075985; }
 button:focus-visible, input:focus-visible, .choice:focus-within, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
