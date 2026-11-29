@@ -33,8 +33,8 @@ describe('Hud', () => {
     expect(testid(html, 'remaining')).toBe(String(base.total - 3));
     expect(html).toContain(`aria-valuenow="7"`);
     expect(html).toContain(`aria-valuemax="${base.maxBattery}"`);
-    expect((html.match(/class="seg on"/g) ?? []).length).toBe(7);
-    expect((html.match(/class="seg"/g) ?? []).length).toBe(base.maxBattery - 7);
+    expect((html.match(/class="seg on( reserved)?"/g) ?? []).length).toBe(7);
+    expect((html.match(/class="seg( reserved)?"/g) ?? []).length).toBe(base.maxBattery - 7);
     expect(testid(html, 'objective')).toBe(base.objective);
   });
 

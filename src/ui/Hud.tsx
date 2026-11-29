@@ -19,17 +19,23 @@ export function BatteryMeter({ h }: { h: HudSnapshot }) {
       </div>
       <div
         key={h.lastDeduction?.id ?? 0}
-        className={`bp-casing${h.lastDeduction ? ' jolt' : ''}`}
+        className={`bp-casing${h.lastDeduction ? ' jolt' : ''}${h.reserve !== null ? ' has-reserve' : ''}`}
         role="meter"
         aria-label="Battery"
         aria-valuemin={0}
         aria-valuemax={h.maxBattery}
         aria-valuenow={h.battery}
+        aria-valuetext={`${h.battery} of ${h.maxBattery}${h.reserve !== null ? `; ${h.reserve} needed to reach the escape pod` : ''}`}
       >
         <div className="bp-cells" style={{ gridTemplateColumns: `repeat(${h.maxBattery}, 1fr)` }}>
           {Array.from({ length: h.maxBattery }, (_, i) => (
-            <span key={i} className={i < h.battery ? 'seg on' : i === h.battery && h.lastDeduction ? 'seg drained' : 'seg'} />
+            <span key={i} className={`${i < h.battery ? 'seg on' : i === h.battery && h.lastDeduction ? 'seg drained' : 'seg'}${h.reserve !== null && i < h.reserve ? ' reserved' : ''}`} />
           ))}
+          {h.reserve !== null && (
+            <span className={`bp-reserve${h.battery <= h.reserve ? ' tight' : ''}`} style={{ left: `${(h.reserve / h.maxBattery) * 100}%` }} data-testid="reserve">
+              <span className="bp-reserve-tag">pod {h.reserve}</span>
+            </span>
+          )}
         </div>
         <span className="bp-nub" />
       </div>
@@ -94,6 +100,7 @@ export function Hud({ h }: { h: HudSnapshot }) {
         </div>
       )}
       <div className="hud-keys" aria-hidden="true">
+        <span><Keycap>M</Keycap> Map</span>
         <span><Keycap>Esc</Keycap> Pause</span>
         <span><Keycap>R</Keycap> Restart</span>
       </div>

@@ -14,7 +14,8 @@ type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number, dt:
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A canvas that fills its CSS box at device resolution and draws once, or every frame if animated. */
-export function ArtCanvas({ draw, animate = false, className, label }: { draw: Draw; animate?: boolean; className?: string; label?: string }) {
+/** `redrawKey`: when not animating, a change of this value repaints the canvas (e.g. a new selection). */
+export function ArtCanvas({ draw, animate = false, className, label, redrawKey }: { draw: Draw; animate?: boolean; className?: string; label?: string; redrawKey?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawRef = useRef(draw);
   drawRef.current = draw;
@@ -39,7 +40,7 @@ export function ArtCanvas({ draw, animate = false, className, label }: { draw: D
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!animate || reducedMotion()) raf = requestAnimationFrame(frame); }) : null;
     ro?.observe(c);
     return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
-  }, [animate]);
+  }, [animate, redrawKey]);
   return <canvas ref={ref} className={className} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }
 

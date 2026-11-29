@@ -208,6 +208,7 @@ export function Instructions({ onBack }: { onBack(): void }) {
         <footer className="howto-keys">
           <span><Keycap>E</Keycap><Keycap wide>Space</Keycap> Rescue or launch</span>
           <span><Keycap wide>Esc</Keycap><Keycap>P</Keycap> Pause</span>
+          <span><Keycap>M</Keycap> Ship map</span>
           <span><Keycap>R</Keycap> Restart the map</span>
         </footer>
       </Plate>
@@ -215,7 +216,7 @@ export function Instructions({ onBack }: { onBack(): void }) {
   );
 }
 
-export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMenu(): void; onInstructions(): void; seedCode: string; hud?: HudSnapshot }) {
+export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMenu(): void; onInstructions(): void; onMap?(): void; seedCode: string; hud?: HudSnapshot }) {
   const ref = useModal<HTMLDivElement>(props.onResume);
   const titleId = useId();
   const h = props.hud;
@@ -225,6 +226,7 @@ export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMe
         <div className="pause-body">
           <nav className="menu-stack" aria-label="Pause menu">
             <Btn kind="primary" data-autofocus onClick={props.onResume}>Resume</Btn>
+            {props.onMap && <Btn onClick={props.onMap}>Ship map</Btn>}
             <Btn onClick={props.onRestart}>Restart map</Btn>
             <Btn onClick={props.onInstructions}>How to play</Btn>
             <Btn onClick={props.onMainMenu}>Main menu</Btn>

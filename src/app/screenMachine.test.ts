@@ -5,7 +5,7 @@ const go = (s: AppState, ...actions: AppAction[]) => actions.reduce(appReducer, 
 const NEW: AppAction = { type: 'NEW_GAME', seed: 42n, difficulty: 'hard' };
 
 const ALL_ACTIONS: AppAction[] = [
-  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
+  NEW, { type: 'OPEN_INSTRUCTIONS' }, { type: 'OPEN_MAP' }, { type: 'BACK' }, { type: 'PAUSE' }, { type: 'RESUME' },
   { type: 'REQUEST', action: 'restart' }, { type: 'REQUEST', action: 'mainMenu' }, { type: 'CONFIRM' }, { type: 'CANCEL' },
   { type: 'RESTART' }, { type: 'MAIN_MENU' }, { type: 'RUN_ENDED', outcome: 'escaped' }, { type: 'RUN_ENDED', outcome: 'stranded' },
 ];
@@ -24,6 +24,19 @@ describe('app state machine', () => {
     const back = go(paused, { type: 'OPEN_INSTRUCTIONS' }, { type: 'BACK' });
     expect(back.screen.name).toBe('paused');
     expect(back.run).toEqual(paused.run);
+  });
+
+  it('the ship map opens from play and from pause, stops the simulation, and BACK returns there', () => {
+    const playing = go(initialAppState, NEW);
+    const m = go(playing, { type: 'OPEN_MAP' });
+    expect(m.screen).toEqual({ name: 'map', back: 'playing' });
+    expect(simulationRuns(m)).toBe(false);
+    expect(go(m, { type: 'BACK' })).toEqual(playing);
+    const fromPause = go(playing, { type: 'PAUSE' }, { type: 'OPEN_MAP' });
+    expect(fromPause.screen).toEqual({ name: 'map', back: 'paused' });
+    expect(go(fromPause, { type: 'BACK' }).screen.name).toBe('paused');
+    // Nothing else leaks out of the map screen (no restart, no run end while it's open).
+    for (const a of [{ type: 'RUN_ENDED', outcome: 'escaped' }, { type: 'RESTART' }, { type: 'PAUSE' }] as AppAction[]) expect(go(m, a)).toBe(m);
   });
 
   it('pause stops the simulation; resume restarts it with the same run', () => {
@@ -79,12 +92,14 @@ describe('app state machine', () => {
       go(initialAppState, NEW, { type: 'REQUEST', action: 'restart' }),
       go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'escaped' }),
       go(initialAppState, NEW, { type: 'RUN_ENDED', outcome: 'stranded' }),
+      go(initialAppState, NEW, { type: 'OPEN_MAP' }),
     ];
     const allowed: Record<string, string[]> = {
       menu: ['NEW_GAME', 'OPEN_INSTRUCTIONS'],
       instructions: ['BACK'],
-      playing: ['PAUSE', 'REQUEST', 'RUN_ENDED'],
-      paused: ['RESUME', 'REQUEST', 'OPEN_INSTRUCTIONS'],
+      playing: ['PAUSE', 'REQUEST', 'RUN_ENDED', 'OPEN_MAP'],
+      paused: ['RESUME', 'REQUEST', 'OPEN_INSTRUCTIONS', 'OPEN_MAP'],
+      map: ['BACK'],
       confirm: ['CANCEL', 'CONFIRM'],
       victory: ['RESTART', 'NEW_GAME', 'MAIN_MENU'],
       gameover: ['RESTART', 'NEW_GAME', 'MAIN_MENU'],

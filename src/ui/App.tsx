@@ -8,6 +8,7 @@ import { newSeed } from '../gen/generate';
 import { Hud } from './Hud';
 import { ConfirmDialog, EndScreen, Instructions, MainMenu, PauseMenu } from './screens';
 import { Airlock, ShipBackdrop } from './art';
+import { ShipMap } from './ShipMap';
 
 const noSub = () => () => {};
 const noSnap = () => null;
@@ -25,6 +26,7 @@ export function App() {
       onEnded: (outcome) => dispatch({ type: 'RUN_ENDED', outcome }),
       onPauseRequest: () => dispatch({ type: 'PAUSE' }),
       onRestartRequest: () => dispatch({ type: 'REQUEST', action: 'restart' }),
+      onMapRequest: () => dispatch({ type: 'OPEN_MAP' }),
     });
     if (new URLSearchParams(location.search).get('renderer') === 'greybox') c.renderer = 'greybox'; // debug view
     setController(c);
@@ -80,8 +82,10 @@ export function App() {
           onRestart={() => dispatch({ type: 'REQUEST', action: 'restart' })}
           onMainMenu={() => dispatch({ type: 'REQUEST', action: 'mainMenu' })}
           onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })}
+          onMap={() => dispatch({ type: 'OPEN_MAP' })}
         />
       )}
+      {scr.name === 'map' && session && <ShipMap session={session} onClose={() => dispatch({ type: 'BACK' })} />}
       {scr.name === 'confirm' && (
         <ConfirmDialog action={scr.action} onConfirm={() => dispatch({ type: 'CONFIRM' })} onCancel={() => dispatch({ type: 'CANCEL' })} />
       )}

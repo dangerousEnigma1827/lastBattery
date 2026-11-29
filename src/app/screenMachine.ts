@@ -19,6 +19,7 @@ export type Screen =
   | { readonly name: 'instructions'; readonly back: 'menu' | 'paused' }
   | { readonly name: 'playing' }
   | { readonly name: 'paused' }
+  | { readonly name: 'map'; readonly back: 'playing' | 'paused' }
   | { readonly name: 'confirm'; readonly action: ConfirmAction; readonly back: 'playing' | 'paused' }
   | { readonly name: 'victory' }
   | { readonly name: 'gameover' };
@@ -32,6 +33,7 @@ export interface AppState {
 export type AppAction =
   | { readonly type: 'NEW_GAME'; readonly seed: bigint; readonly difficulty: Difficulty; readonly prototype?: boolean }
   | { readonly type: 'OPEN_INSTRUCTIONS' }
+  | { readonly type: 'OPEN_MAP' }
   | { readonly type: 'BACK' }
   | { readonly type: 'PAUSE' }
   | { readonly type: 'RESUME' }
@@ -63,6 +65,7 @@ export function appReducer(s: AppState, a: AppAction): AppState {
       return s;
     case 'playing':
       if (a.type === 'PAUSE') return { ...s, screen: { name: 'paused' } };
+      if (a.type === 'OPEN_MAP') return { ...s, screen: { name: 'map', back: 'playing' } };
       if (a.type === 'REQUEST') return { ...s, screen: { name: 'confirm', action: a.action, back: 'playing' } };
       if (a.type === 'RUN_ENDED') return { ...s, screen: { name: a.outcome === 'escaped' ? 'victory' : 'gameover' } };
       return s;
@@ -70,6 +73,10 @@ export function appReducer(s: AppState, a: AppAction): AppState {
       if (a.type === 'RESUME') return { ...s, screen: { name: 'playing' } };
       if (a.type === 'REQUEST') return { ...s, screen: { name: 'confirm', action: a.action, back: 'paused' } };
       if (a.type === 'OPEN_INSTRUCTIONS') return { ...s, screen: { name: 'instructions', back: 'paused' } };
+      if (a.type === 'OPEN_MAP') return { ...s, screen: { name: 'map', back: 'paused' } };
+      return s;
+    case 'map':
+      if (a.type === 'BACK') return { ...s, screen: { name: scr.back } };
       return s;
     case 'confirm':
       if (a.type === 'CANCEL') return { ...s, screen: { name: scr.back } };

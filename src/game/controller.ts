@@ -22,6 +22,7 @@ export interface ControllerCallbacks {
   onEnded(outcome: 'escaped' | 'stranded'): void;
   onPauseRequest(): void;
   onRestartRequest(): void;
+  onMapRequest(): void;
 }
 
 /** Delay between the run ending and the end screen. */
@@ -186,6 +187,7 @@ export class GameController {
     if (CAPTURED_KEYS.has(e.code)) e.preventDefault(); // no page scrolling / button activation
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) this.cb.onPauseRequest(); return; }
     if (e.code === 'KeyR') { if (!e.repeat) this.cb.onRestartRequest(); return; }
+    if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); if (!e.repeat) this.cb.onMapRequest(); return; }
     if (e.code === 'KeyG') { if (!e.repeat) this.debug = !this.debug; return; }
     this.input.keyDown(e.code, e.repeat);
   };
