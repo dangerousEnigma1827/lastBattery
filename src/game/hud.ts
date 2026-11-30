@@ -1,7 +1,9 @@
 // HUD data derived from the session. Pure, so every number the player sees is testable and is
 // always read from the same run state the rules produce (never tracked separately).
 
-import { POD_ACTIVATION_COST, RESCUE_COST } from '../core/rules';
+import { adjacency, bfsDistances } from '../core/graph';
+import { MOVE_COST, POD_ACTIVATION_COST, RESCUE_COST } from '../core/rules';
+import type { LogicalMap, RoomId } from '../core/types';
 import { CORRIDOR } from '../core/transitions';
 import type { Difficulty } from '../gen/difficulty';
 import { ROOM_LABEL } from '../render/greybox';
@@ -33,12 +35,25 @@ export interface HudSnapshot {
   readonly crew: readonly boolean[];
   /** The escape pod can no longer be reached; the run continues until the battery is spent. */
   readonly podLost: boolean;
+  /**
+   * Battery reserve (Easy and Normal only): room entries needed to get from your room to the pod,
+   * shown as a notch on the battery. null on Hard, in the pod room, or once the pod is lost.
+   */
+  readonly reserve: number | null;
   readonly objective: string;
   readonly prompt: HudPrompt | null;
   readonly seedCode: string;
   readonly difficulty: Difficulty;
   /** Most recent battery deduction (id increases per deduction so the UI can animate each one). */
   readonly lastDeduction: { readonly id: number; readonly kind: 'move' | 'rescue' } | null;
+}
+
+const toPodCache = new WeakMap<LogicalMap, Int32Array>();
+/** Room entries from `room` to the escape pod (graph distance, cached per map). */
+function toPodFrom(m: LogicalMap, room: RoomId): number {
+  let d = toPodCache.get(m);
+  if (!d) { d = bfsDistances(adjacency(m), m.pod); toPodCache.set(m, d); }
+  return d[room]!;
 }
 
 /** Low-battery threshold: 25% of the starting battery, but never less than 2. */
@@ -75,6 +90,7 @@ export function buildHud(s: GameSession, difficulty: Difficulty, lastDeduction: 
     inCorridor,
     crew: m.astronauts.map((_, id) => (s.run.rescued & (1 << id)) !== 0),
     podLost: s.podLost,
+    reserve: difficulty === 'hard' || s.podLost || s.status !== 'playing' ? null : toPodFrom(m, s.run.room) * MOVE_COST || null,
     objective,
     prompt,
     seedCode: s.map.seedCode,
@@ -87,5 +103,5 @@ export function buildHud(s: GameSession, difficulty: Difficulty, lastDeduction: 
 export function sameHud(a: HudSnapshot, b: HudSnapshot): boolean {
   return a.status === b.status && a.battery === b.battery && a.rescued === b.rescued && a.roomName === b.roomName
     && a.objective === b.objective && a.prompt?.text === b.prompt?.text && a.lastDeduction?.id === b.lastDeduction?.id
-    && a.podLost === b.podLost && a.prompt?.enabled === b.prompt?.enabled && a.seedCode === b.seedCode && a.difficulty === b.difficulty && a.maxBattery === b.maxBattery && a.transitions === b.transitions;
+    && a.podLost === b.podLost && a.reserve === b.reserve && a.prompt?.enabled === b.prompt?.enabled && a.seedCode === b.seedCode && a.difficulty === b.difficulty && a.maxBattery === b.maxBattery && a.transitions === b.transitions;
 }

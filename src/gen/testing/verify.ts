@@ -13,32 +13,9 @@ import { MIN_SLACK, POD_DISTANCE, PRESETS } from '../difficulty';
 import type { GeneratedMap } from '../generate';
 import { cellOf, corridorComponents, isWalkable, type WorldGeometry } from '../geometry';
 import { geometryProblems } from '../validate';
+import { cellPath } from '../paths';
 
-/** BFS over walkable cells whose room label is in `rooms` or corridor (-1). Returns the cell path or null. */
-export function cellPath(g: WorldGeometry, from: [number, number], to: RoomId, rooms: readonly RoomId[]): number[] | null {
-  const { width, cells, roomOf } = g;
-  const start = from[1] * width + from[0];
-  const prev = new Int32Array(cells.length).fill(-2);
-  prev[start] = -1;
-  const queue = [start];
-  for (let h = 0; h < queue.length; h++) {
-    const i = queue[h]!;
-    if (roomOf[i] === to) {
-      const path: number[] = [];
-      for (let c = i; c !== -1; c = prev[c]!) path.push(c);
-      return path.reverse();
-    }
-    const x = i % width;
-    for (const j of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) {
-      if (j < 0 || j >= cells.length || prev[j] !== -2 || !isWalkable(cells[j]!)) continue;
-      const r = roomOf[j]!;
-      if (r !== -1 && !rooms.includes(r)) continue; // would enter some other room
-      prev[j] = i;
-      queue.push(j);
-    }
-  }
-  return null;
-}
+export { cellPath };
 
 /** The walkable floor cell nearest a room's centre (the centre itself may hold a landmark). */
 const center = (g: WorldGeometry, room: RoomId): [number, number] => {

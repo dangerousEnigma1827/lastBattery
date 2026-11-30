@@ -69,7 +69,7 @@ export function computeMetrics(exp: Exploration): MapMetrics {
   const nearOptimal = new Set<number>();
   let opportunity = 0;
   for (let mask = 0; mask < 1 << K; mask++) {
-    const dm = exp.dist[mask * V + map.pod]!;
+    const dm = exp.dp[mask * V + map.pod]!;
     if (dm === INF || dm > B) continue;
     const rs = roomSetOf(mask);
     opportunity |= rs;

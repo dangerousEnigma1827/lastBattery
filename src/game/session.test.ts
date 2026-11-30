@@ -7,7 +7,7 @@ import { DIFFICULTIES } from '../gen/difficulty';
 import { generateMap, mapDigest, type GeneratedMap } from '../gen/generate';
 import { CELL, isCorridorLike } from '../gen/geometry';
 import { DIRS, type Dir } from './physics';
-import { GameSession, RESCUE_LOCK, TICK } from './session';
+import { GameSession, RESCUE_LOCK, SPEED, TICK } from './session';
 import { followPath, idle, interact, planPath, roomAnchor, walkTo } from './testing/autopilot';
 
 const maps = (n: number, offset = 0): GeneratedMap[] =>
@@ -71,6 +71,52 @@ describe('movement in all four directions', () => {
         expect(s.inSolid()).toBe(false);
       }
       expectConsistent(s);
+    }
+  });
+
+  it('8-way wandering (diagonals included) never enters solids and keeps every rule exact (90 maps)', () => {
+    const rng = new Rng(56n);
+    for (const m of maps(90, 400)) {
+      const s = new GameSession(m);
+      let dir: Dir | null = 'down', dir2: Dir | null = 'right';
+      for (let t = 0; t < 1500; t++) {
+        if (rng.below(25) === 0) { dir = rng.below(6) === 0 ? null : DIRS[rng.below(4)]!; dir2 = rng.below(2) ? DIRS[rng.below(4)]! : null; }
+        s.tick({ dir, dir2, interact: rng.below(40) === 0 });
+        if (t % 50 === 0) expectConsistent(s);
+        expect(s.inSolid()).toBe(false);
+      }
+      expectConsistent(s);
+    }
+  });
+
+  it('a diagonal tick moves exactly as far as a straight one (no faster diagonals)', () => {
+    const m = maps(1, 401)[0]!;
+    const anchor = (s: GameSession) => roomAnchor(s, m.logical.start);
+    for (const [dir, dir2] of [['up', 'left'], ['up', 'right'], ['down', 'left'], ['down', 'right'], ['left', null], ['up', null]] as const) {
+      const s = new GameSession(m);
+      s.pos = anchor(s);
+      const before = s.pos;
+      s.tick({ dir, dir2, interact: false });
+      if (s.pos.x !== before.x || s.pos.y !== before.y) {
+        const moved = Math.hypot(s.pos.x - before.x, s.pos.y - before.y);
+        if (dir2 === null) expect(moved).toBeCloseTo(SPEED * TICK, 6);
+        else expect(moved).toBeLessThanOrEqual(SPEED * TICK + 1e-9); // equal in the open, less when sliding
+      }
+    }
+  });
+
+  it('with 0 battery, diagonal walking never gets through a door into another room (60 maps)', () => {
+    const rng = new Rng(57n);
+    for (const m of maps(60, 500)) {
+      const s = new GameSession(m);
+      s.run = { ...s.run, battery: 0 };
+      const start = s.run.room;
+      for (let t = 0; t < 1200; t++) {
+        s.tick({ dir: DIRS[rng.below(4)]!, dir2: DIRS[rng.below(4)]!, interact: false });
+        if (s.status !== 'playing') break;
+        const z = s.zoneAt(s.pos);
+        expect(z === -1 || z === start).toBe(true);
+      }
     }
   });
 });

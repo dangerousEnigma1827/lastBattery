@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { HudSnapshot } from '../game/hud';
 import { themeFor } from '../render/art/palette';
+import type { GameSession } from '../game/session';
 import { crewSuit, Helmet, Icon, Keycap } from './art';
+import { MiniMap } from './ShipMap';
 
 /**
  * The suit's battery pack, as a ship resource: one cell per unit of charge, a big readout,
@@ -19,17 +21,23 @@ export function BatteryMeter({ h }: { h: HudSnapshot }) {
       </div>
       <div
         key={h.lastDeduction?.id ?? 0}
-        className={`bp-casing${h.lastDeduction ? ' jolt' : ''}`}
+        className={`bp-casing${h.lastDeduction ? ' jolt' : ''}${h.reserve !== null ? ' has-reserve' : ''}`}
         role="meter"
         aria-label="Battery"
         aria-valuemin={0}
         aria-valuemax={h.maxBattery}
         aria-valuenow={h.battery}
+        aria-valuetext={`${h.battery} of ${h.maxBattery}${h.reserve !== null ? `; ${h.reserve} needed to reach the escape pod` : ''}`}
       >
         <div className="bp-cells" style={{ gridTemplateColumns: `repeat(${h.maxBattery}, 1fr)` }}>
           {Array.from({ length: h.maxBattery }, (_, i) => (
-            <span key={i} className={i < h.battery ? 'seg on' : i === h.battery && h.lastDeduction ? 'seg drained' : 'seg'} />
+            <span key={i} className={`${i < h.battery ? 'seg on' : i === h.battery && h.lastDeduction ? 'seg drained' : 'seg'}${h.reserve !== null && i < h.reserve ? ' reserved' : ''}`} />
           ))}
+          {h.reserve !== null && (
+            <span className={`bp-reserve${h.battery <= h.reserve ? ' tight' : ''}`} style={{ left: `${(h.reserve / h.maxBattery) * 100}%` }} data-testid="reserve">
+              <span className="bp-reserve-tag">pod {h.reserve}</span>
+            </span>
+          )}
         </div>
         <span className="bp-nub" />
       </div>
@@ -52,6 +60,7 @@ export function BatteryMeter({ h }: { h: HudSnapshot }) {
 export function CrewManifest({ h }: { h: HudSnapshot }) {
   return (
     <section className="hud-crew" aria-label="Crew">
+      <span key={h.rescued} className={h.rescued ? 'crew-flash' : ''} aria-hidden="true" />
       <div className="crew-count">
         <span className="crew-num" data-testid="rescued">{h.rescued}</span>
         <span className="crew-of">/{h.total}</span>
@@ -70,7 +79,7 @@ function RoomSign({ h }: { h: HudSnapshot }) {
   const accent = h.inCorridor ? '#8f949b' : themeFor(h.roomType).accent;
   return (
     <section className={`hud-sign${h.podLost ? ' alarm' : ''}${h.inCorridor ? ' corridor' : ''}`} style={{ '--accent': accent } as CSSProperties} aria-label="Location">
-      <div className="sign-plate" data-testid="room">{h.roomName}</div>
+      <div key={h.roomName} className="sign-plate" data-testid="room">{h.roomName}</div>
       <div className="sign-goal" data-testid="objective">
         {h.podLost && <Icon name="warning" />}{h.objective}
       </div>
@@ -78,22 +87,27 @@ function RoomSign({ h }: { h: HudSnapshot }) {
   );
 }
 
-export function Hud({ h }: { h: HudSnapshot }) {
+export function Hud({ h, session, onOpenMap }: { h: HudSnapshot; session?: GameSession | null; onOpenMap?(): void }) {
   return (
     <div className="hud" data-testid="hud">
+      {h.status === 'playing' && (h.podLost || (h.battery <= 1 && h.lowBattery)) && <div className="hud-critical" aria-hidden="true" />}
       <div className="hud-top">
         <BatteryMeter h={h} />
         <RoomSign h={h} />
-        <CrewManifest h={h} />
+        <div className="hud-right">
+          <CrewManifest h={h} />
+          {session && <MiniMap session={session} onOpen={onOpenMap} />}
+        </div>
       </div>
       {h.prompt && (
         <div className={`prompt ${h.prompt.kind}${h.prompt.enabled ? '' : ' disabled'}`} data-testid="prompt">
-          {h.prompt.enabled ? <Keycap tone="orange">E</Keycap> : <Icon name="battery" className="prompt-empty" />}
+          {h.prompt.enabled ? <Keycap tone="orange" wide>Enter</Keycap> : <Icon name="battery" className="prompt-empty" />}
           <span className="prompt-text">{h.prompt.text}</span>
           {h.prompt.enabled && <span className={`prompt-cost${h.prompt.cost ? '' : ' free'}`}>{h.prompt.cost ? `−${h.prompt.cost}` : 'free'}</span>}
         </div>
       )}
       <div className="hud-keys" aria-hidden="true">
+        <span><Keycap>M</Keycap> Map</span>
         <span><Keycap>Esc</Keycap> Pause</span>
         <span><Keycap>R</Keycap> Restart</span>
       </div>

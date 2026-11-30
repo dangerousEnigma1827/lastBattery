@@ -14,7 +14,8 @@ type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number, dt:
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A canvas that fills its CSS box at device resolution and draws once, or every frame if animated. */
-export function ArtCanvas({ draw, animate = false, className, label }: { draw: Draw; animate?: boolean; className?: string; label?: string }) {
+/** `redrawKey`: when not animating, a change of this value repaints the canvas (e.g. a new selection). */
+export function ArtCanvas({ draw, animate = false, className, label, redrawKey }: { draw: Draw; animate?: boolean; className?: string; label?: string; redrawKey?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawRef = useRef(draw);
   drawRef.current = draw;
@@ -39,7 +40,7 @@ export function ArtCanvas({ draw, animate = false, className, label }: { draw: D
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!animate || reducedMotion()) raf = requestAnimationFrame(frame); }) : null;
     ro?.observe(c);
     return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
-  }, [animate]);
+  }, [animate, redrawKey]);
   return <canvas ref={ref} className={className} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }
 
@@ -129,7 +130,7 @@ export function Arrow({ dir }: { dir: Dir }) {
   );
 }
 
-export type IconName = 'door' | 'corridor' | 'rescue' | 'pod' | 'bolt' | 'warning' | 'check' | 'star' | 'battery';
+export type IconName = 'door' | 'corridor' | 'rescue' | 'pod' | 'bolt' | 'warning' | 'check' | 'star' | 'battery' | 'sound' | 'muted' | 'restart' | 'play' | 'pause' | 'prev' | 'next' | 'first' | 'route' | 'chart' | 'split';
 
 /** A small, consistent icon set: 24-unit grid, 2-unit strokes, rounded joins. */
 export function Icon({ name, className }: { name: IconName; className?: string }) {
@@ -144,6 +145,18 @@ export function Icon({ name, className }: { name: IconName; className?: string }
     check: <path {...p} strokeWidth={3} d="M5 12.5l4.5 4.5L19 7" />,
     star: <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="currentColor" />,
     battery: <><rect {...p} x="2.5" y="7" width="17" height="10" rx="1.5" /><path {...p} d="M21.5 10.5v3" /></>,
+    sound: <><path {...p} d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path {...p} d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2" /></>,
+    muted: <><path {...p} d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path {...p} d="M16 9.5l5 5M21 9.5l-5 5" /></>,
+    // Circular arrow: three-quarter ring with its arrowhead at the top (restart / replay from the start).
+    restart: <><path {...p} d="M19.6 13.4A7.8 7.8 0 1 1 16.6 5.6" /><path {...p} d="M17.4 2.2l-.5 3.7-3.7-.4" /></>,
+    play: <path d="M7.5 4.6v14.8L19.6 12z" fill="currentColor" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />,
+    pause: <><rect x="6" y="4.8" width="4.2" height="14.4" rx="1.1" fill="currentColor" /><rect x="13.8" y="4.8" width="4.2" height="14.4" rx="1.1" fill="currentColor" /></>,
+    prev: <><path d="M16.8 5.2v13.6L7.2 12z" fill="currentColor" stroke="currentColor" strokeWidth={1.2} strokeLinejoin="round" /></>,
+    next: <><path d="M7.2 5.2v13.6L16.8 12z" fill="currentColor" stroke="currentColor" strokeWidth={1.2} strokeLinejoin="round" /></>,
+    first: <><path {...p} d="M5.5 5v14" /><path d="M18.5 5.2v13.6L8.8 12z" fill="currentColor" stroke="currentColor" strokeWidth={1.2} strokeLinejoin="round" /></>,
+    route: <><circle {...p} cx="5.5" cy="18.5" r="2.3" /><circle {...p} cx="18.5" cy="5.5" r="2.3" /><path {...p} d="M7.8 18.5H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.2" /></>,
+    chart: <><path {...p} d="M3.5 3.5v17h17" /><path {...p} d="M7 15l4-5 3.5 3L20 6.5" /></>,
+    split: <><path {...p} d="M12 21v-7M12 14 6 6.5M12 14l6-7.5" /><path {...p} d="M6 10.5V6.5h4M18 10.5V6.5h-4" /></>,
   };
   return <svg className={`icon ${className ?? ''}`} viewBox="0 0 24 24" aria-hidden="true">{body[name]}</svg>;
 }
@@ -152,10 +165,12 @@ export function Icon({ name, className }: { name: IconName; className?: string }
 export function Helmet({ suit, saved, className }: { suit: Suit; saved: boolean; className?: string }) {
   return (
     <svg className={`helmet ${saved ? 'saved' : 'aboard'} ${className ?? ''}`} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3.5 23c.6-3.6 3.6-5.8 8.5-5.8s7.9 2.2 8.5 5.8z" fill={saved ? suit.shade : '#5a5560'} />
-      <circle cx="12" cy="10.5" r="8.2" fill={saved ? suit.body : '#6d6971'} stroke="#2b2830" strokeWidth="1.4" />
-      <rect x="6.4" y="7.6" width="11.2" height="5.6" rx="2.8" fill={saved ? suit.visorDark : '#3a3740'} />
-      <rect x="7.6" y="8.4" width="4.6" height="1.6" rx="0.8" fill={saved ? suit.visorLight : '#4b4752'} />
+      <path d="M2.5 23.5 4 18.6h16l1.5 4.9z" fill={saved ? suit.body : '#5a5560'} stroke="#2b2830" strokeWidth="1.2" strokeLinejoin="round" />
+      <rect x="7" y="15.6" width="10" height="3" rx="1.4" fill={saved ? '#c5cad0' : '#77737d'} stroke="#2b2830" strokeWidth="1" />
+      <path d="M3.6 16.2V8.4C3.6 4.5 7.2 2.2 12 2.2s8.4 2.3 8.4 6.2v7.8z" fill={saved ? '#f1eee8' : '#6d6971'} stroke="#2b2830" strokeWidth="1.3" strokeLinejoin="round" />
+      <rect x="10.9" y="2.4" width="2.2" height="4.4" fill={saved ? suit.body : '#5a5560'} />
+      <path d="M6.2 6.6h11.6l-1.3 6.6L12 15.4l-4.5-2.2z" fill={saved ? suit.visorDark : '#3a3740'} stroke="#2b2830" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M6.4 6.8h11.2l-.35 1.8H6.75z" fill={saved ? suit.visorLight : '#4b4752'} />
     </svg>
   );
 }

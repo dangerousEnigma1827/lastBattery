@@ -1,5 +1,6 @@
-// Keyboard input -> named actions. Movement is strictly 4-directional: the most recently pressed
-// direction that is still held wins, so diagonals and conflicting keys can never combine.
+// Keyboard input -> named actions. Movement is 8-directional: the most recently pressed held key is
+// the primary direction, and the most recent held key on the other axis adds the diagonal.
+// Opposite keys on one axis never cancel: the later one wins.
 
 import type { Dir } from './physics';
 
@@ -9,7 +10,8 @@ export const KEY_DIRS: Readonly<Record<string, Dir>> = {
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
 };
-export const INTERACT_KEYS: readonly string[] = ['KeyE', 'Space'];
+/** Rescue / launch. Enter only, so no other key can trigger an interaction by accident. */
+export const INTERACT_KEYS: readonly string[] = ['Enter', 'NumpadEnter'];
 
 export class InputState {
   /** Held direction keys, oldest first (key codes, so WASD and arrows are independent). */
@@ -39,9 +41,22 @@ export class InputState {
     this.pressed.clear();
   }
 
+  /** Primary direction: the most recently pressed key still held (also the facing). */
   direction(): Dir | null {
     const last = this.held[this.held.length - 1];
     return last ? KEY_DIRS[last]! : null;
+  }
+
+  /** The perpendicular direction held alongside the primary one (making a diagonal), if any. */
+  secondary(): Dir | null {
+    const primary = this.direction();
+    if (!primary) return null;
+    const horizontal = primary === 'left' || primary === 'right';
+    for (let i = this.held.length - 2; i >= 0; i--) {
+      const d = KEY_DIRS[this.held[i]!]!;
+      if ((d === 'left' || d === 'right') !== horizontal) return d;
+    }
+    return null;
   }
 
   /** Interact edge: true once per press, consumed by the first tick that reads it. */

@@ -6,6 +6,7 @@ import { CELL } from '../../gen/geometry';
 import type { Floater } from '../greybox';
 import { ASTRONAUT_HALF_W, drawAstronaut, drawCharacterShadow } from './astronaut';
 import { paintFloor } from './floor';
+import { drawAmbientFloor, drawAmbientOver, drawSpaceDepth } from './ambient';
 import { CHAR_H, CREW_SUITS, CORRIDOR_THEME, DISPLAY_FONT, PLAYER_SUIT, SPACE, WALL_H, hash2, themeFor, type RoomTheme } from './palette';
 import { drawPropAnimated, drawPropStatic, frameOf, propHeight, type PropFrame } from './props';
 import { doorGeom, drawDecor, drawDoor, paintRun, runSize, wallRuns, type DoorGeom, type WallDecor, type WallRun } from './walls';
@@ -42,6 +43,8 @@ export interface IllustratedOptions {
   readonly floaters: readonly Floater[];
   /** Visible map-space rectangle (px) for culling. */
   readonly view: { x0: number; y0: number; x1: number; y1: number };
+  /** Called when a door starts opening (true) or closing (false) as the player comes and goes. */
+  readonly onDoor?: (opening: boolean) => void;
 }
 
 const RESCUE_ANIM = 0.9; // seconds
@@ -49,6 +52,7 @@ const RESCUE_ANIM = 0.9; // seconds
 export class IllustratedRenderer {
   private cache: Cached | null = null;
   private readonly doorOpen = new Map<number, number>();
+  private readonly doorTarget = new Map<number, number>();
   private walkPhase = 0;
   private walkBlend = 0;
   private readonly rescuedAt = new Map<number, number>();
@@ -102,6 +106,9 @@ export class IllustratedRenderer {
 
     this.drawSpace(ctx, o);
     this.drawFloor(ctx, c, o, s);
+    const { geometry: geo, logical: lmap } = sess.map;
+    const seedNum = Number(sess.map.seed % 100_000n);
+    drawAmbientFloor(ctx, geo, lmap, s, o.time, o.view, seedNum);
     this.drawPuffs(ctx, s);
 
     const items: Drawable[] = [];
@@ -125,6 +132,8 @@ export class IllustratedRenderer {
       const cx = dg.x0 + (dg.vertical ? s / 2 : s), cy = dg.vertical ? dg.y0 + s : dg.y0 + s / 2;
       const near = Math.hypot(sess.pos.x * k - cx, sess.pos.y * k - cy) < 2.6 * s;
       const target = near && !isLocked ? 1 : 0;
+      if (o.onDoor && this.doorTarget.get(dg.door.id) !== undefined && this.doorTarget.get(dg.door.id) !== target && o.dt > 0) o.onDoor(target === 1);
+      this.doorTarget.set(dg.door.id, target);
       const cur = this.doorOpen.get(dg.door.id) ?? 0;
       const next = cur + (target - cur) * (1 - Math.exp(-10 * o.dt));
       this.doorOpen.set(dg.door.id, next);
@@ -200,6 +209,7 @@ export class IllustratedRenderer {
     }
 
     for (const ov of overlays) ov(ctx);
+    drawAmbientOver(ctx, geo, lmap, s, o.time, o.view, seedNum);
     this.drawMotes(ctx, o, s);
     this.drawPrompt(ctx, s, k, o.time);
     for (const f of o.floaters) {
@@ -296,6 +306,7 @@ export class IllustratedRenderer {
     g.addColorStop(1, SPACE.bottom);
     ctx.fillStyle = g;
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    drawSpaceDepth(ctx, o.view, o.time);
     const w = x1 - x0, h = y1 - y0;
     for (const st of this.stars) {
       // Gentle parallax: stars scroll at a fraction of the camera.
@@ -433,19 +444,20 @@ export class IllustratedRenderer {
     // A keycap above the target, styled like the HUD's keys.
     const x = a.x * k, y = a.y * k - CHAR_H * k - s * (pod ? 1.05 : 0.42) + Math.sin(time * 4) * s * 0.04;
     const r = s * 0.25, lip = r * 0.28;
+    const hw = ok ? r * 2.3 : r; // the Enter key is wide; the warning is a square key
     ctx.fillStyle = 'rgba(20,16,30,0.35)';
-    ctx.beginPath(); ctx.roundRect(x - r, y - r + lip * 1.6, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - hw, y - r + lip * 1.6, hw * 2, r * 2, r * 0.3); ctx.fill();
     ctx.fillStyle = ok ? '#a54d10' : '#5a1f1f';
-    ctx.beginPath(); ctx.roundRect(x - r, y - r + lip, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - hw, y - r + lip, hw * 2, r * 2, r * 0.3); ctx.fill();
     ctx.fillStyle = ok ? '#e2701d' : '#d64545';
-    ctx.beginPath(); ctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - hw, y - r, hw * 2, r * 2, r * 0.3); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(x - r * 0.7, y - r * 0.82, r * 1.4, r * 0.18);
+    ctx.fillRect(x - hw * 0.8, y - r * 0.82, hw * 1.6, r * 0.18);
     ctx.fillStyle = '#fff8ec';
-    ctx.font = `${Math.round(r * 1.3)}px ${DISPLAY_FONT}`;
+    ctx.font = `${Math.round(r * (ok ? 1.05 : 1.3))}px ${DISPLAY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(ok ? 'E' : '!', x, y + r * 0.08);
+    ctx.fillText(ok ? 'Enter' : '!', x, y + r * 0.08);
   }
 }
 

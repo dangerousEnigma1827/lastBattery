@@ -1,4 +1,4 @@
-// Hand-built showcase map for the Phase 5 visual prototype: one furnished Medbay, one corridor
+// Hand-built map used as a render-test fixture (no longer reachable in the game): one furnished Medbay, one corridor
 // with a bend, and a small escape-pod chamber so the scene is fully playable.
 // It is a normal GeneratedMap (validated like any other), just not random.
 

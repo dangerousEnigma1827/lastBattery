@@ -33,8 +33,8 @@ describe('Hud', () => {
     expect(testid(html, 'remaining')).toBe(String(base.total - 3));
     expect(html).toContain(`aria-valuenow="7"`);
     expect(html).toContain(`aria-valuemax="${base.maxBattery}"`);
-    expect((html.match(/class="seg on"/g) ?? []).length).toBe(7);
-    expect((html.match(/class="seg"/g) ?? []).length).toBe(base.maxBattery - 7);
+    expect((html.match(/class="seg on( reserved)?"/g) ?? []).length).toBe(7);
+    expect((html.match(/class="seg( reserved)?"/g) ?? []).length).toBe(base.maxBattery - 7);
     expect(testid(html, 'objective')).toBe(base.objective);
   });
 
@@ -52,7 +52,7 @@ describe('Hud', () => {
 
   it('shows the prompt, and an unaffordable one without the E key', () => {
     const ok = renderToStaticMarkup(<Hud h={{ ...base, prompt: { kind: 'rescue', text: 'Rescue this astronaut', enabled: true, cost: 1 } }} />);
-    expect(testid(ok, 'prompt')).toBe('E');
+    expect(testid(ok, 'prompt')).toBe('Enter');
     expect(text(ok)).toContain('Rescue this astronaut');
     expect(text(ok)).toContain('−1');
     const no = renderToStaticMarkup(<Hud h={{ ...base, prompt: { kind: 'rescue', text: 'Battery empty: no power to beam them out', enabled: false, cost: 1 } }} />);
@@ -94,7 +94,7 @@ describe('screens', () => {
     expect(testid(won, 'end-rescued')).toBe(`4 / ${base.total}`);
     expect(testid(won, 'end-used')).toBe(String(base.maxBattery - 2));
     expect(testid(won, 'end-left')).toBe('2');
-    expect(testid(won, 'end-best')).toBe('Best possible on this map: 6 rescued with 0 battery left.');
+    expect(testid(won, 'end-best')).toBe('Maximum achievable (DP): 6 rescued with 0 battery left.');
 
     const best = renderToStaticMarkup(<EndScreen outcome="victory" stats={{ hud: h, bestRescued: 4, bestRemaining: 2 }} onRestart={noop} onNewGame={noop} onMainMenu={noop} />);
     expect(text(best)).toContain('Optimal!');
@@ -105,5 +105,21 @@ describe('screens', () => {
     expect(testid(lost, 'end-rescued')).toBe(`4 / ${base.total}`);
     expect(text(lost)).not.toContain('Optimal!');
     for (const b of ['Retry this map', 'New map', 'Main menu']) expect(text(lost)).toContain(b);
+  });
+});
+
+describe('DP terminology and the player-facing menu', () => {
+  const menu = text(renderToStaticMarkup(<MainMenu difficulty="normal" onDifficulty={noop} onNewGame={noop} onInstructions={noop} onComputer={noop} />));
+  const howto = text(renderToStaticMarkup(<Instructions onBack={noop} onComputer={noop} />));
+
+  it('introduces the algorithm as The DP Approach, never as a ship computer', () => {
+    expect(menu).toContain('The DP Approach');
+    expect(menu).toContain('Dynamic Programming');
+    expect(howto).toContain('The DP Approach');
+    for (const t of [menu, howto]) expect(t.toLowerCase()).not.toContain('computer');
+  });
+
+  it('has no developer prototype room', () => {
+    expect(menu.toLowerCase()).not.toContain('prototype');
   });
 });

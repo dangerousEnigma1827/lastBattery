@@ -145,9 +145,9 @@ describe('Mode B (bounded) equals Mode U queries', () => {
         expect(bestWithin(bounded, b)).toEqual(bestWithin(full, b));
         // Every state within the limit has the exact same distance in both tables.
         let mismatches = 0;
-        for (let i = 0; i < full.dist.length; i++) {
-          const d = full.dist[i]!;
-          if (bounded.dist[i] !== (d <= b ? d : INF)) mismatches++;
+        for (let i = 0; i < full.dp.length; i++) {
+          const d = full.dp[i]!;
+          if (bounded.dp[i] !== (d <= b ? d : INF)) mismatches++;
         }
         expect(mismatches).toBe(0);
       }
@@ -209,7 +209,7 @@ describe('symmetry rule', () => {
       const m = randomMap(rng, { maxRooms: 6, maxAstronauts: 7, maxExtra: 10 });
       const exp = explore(m);
       for (let mask = 0; mask < 1 << exp.K; mask++) {
-        const reached = exp.dist.subarray(mask * exp.V, (mask + 1) * exp.V).some((d) => d !== INF);
+        const reached = exp.dp.subarray(mask * exp.V, (mask + 1) * exp.V).some((d) => d !== INF);
         if (reached) expect(canonicalMask(m, mask)).toBe(mask);
       }
     }

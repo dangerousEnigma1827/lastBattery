@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { audio } from '../audio/engine';
 import type { ConfirmAction } from '../app/screenMachine';
 import { parseSeed } from '../core/rng';
 import type { HudSnapshot } from '../game/hud';
@@ -67,7 +68,8 @@ export function MainMenu(props: {
   onDifficulty(d: Difficulty): void;
   onNewGame(seed?: bigint): void;
   onInstructions(): void;
-  onPrototype?(): void;
+  onComputer?(): void;
+  onSound?(): void;
 }) {
   const ref = useModal<HTMLDivElement>();
   const [seedText, setSeedText] = useState('');
@@ -81,15 +83,21 @@ export function MainMenu(props: {
   return (
     <div className="screen menu-screen" ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="menu-scrim" aria-hidden="true" />
+      {props.onSound && <SoundButton onClick={props.onSound} />}
       <div className="menu-col">
         <div id={titleId}><Logo /></div>
-        <p className="menu-tag">The ship is going dark. Your suit holds the last charged battery. Save who you can, then make it to the escape pod.</p>
+        <p className="menu-tag">The ship is going dark and your suit holds its last charged battery. Save who you can, then reach the escape pod.</p>
         <DifficultySwitch value={props.difficulty} onChange={props.onDifficulty} />
         <div className="menu-actions">
           <Btn kind="primary" size="big" data-autofocus onClick={() => props.onNewGame()}>New game</Btn>
-          <Btn onClick={props.onInstructions}>How to play</Btn>
+          <div className="menu-pair">
+            <Btn onClick={props.onInstructions}>How to play</Btn>
+            {props.onComputer && <Btn onClick={props.onComputer}><Icon name="bolt" />The DP Approach</Btn>}
+          </div>
         </div>
-        <details className="seed">
+        <p className="menu-dp"><b>Built on Dynamic Programming:</b> a DP solver finds the optimal result for every ship, then compares your route with the optimal route.</p>
+        <div className="menu-foot">
+          <details className="seed">
           <summary>Play a specific map</summary>
           <div className="seed-row">
             <input
@@ -99,15 +107,25 @@ export function MainMenu(props: {
               value={seedText}
               aria-invalid={seedError}
               onChange={(e) => { setSeedText(e.target.value); setSeedError(false); }}
-              onKeyDown={(e) => { if (e.key === 'Enter') playSeed(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); playSeed(); } }} // consume it: it must not also press the next screen's button
             />
             <Btn onClick={playSeed}>Play</Btn>
           </div>
           {seedError && <p className="error" role="alert">That isn't a map code. Codes look like LB-2LJGTN9A21MVG.</p>}
-        </details>
-        {props.onPrototype && <button className="text-link" onClick={props.onPrototype}>Open the visual prototype room</button>}
+          </details>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Speaker button (main menu corner): opens Sound settings; shows when muted. */
+function SoundButton({ onClick }: { onClick(): void }) {
+  const muted = useSyncExternalStore((fn) => audio.subscribe(fn), () => audio.getSettings().muted);
+  return (
+    <button className="sound-corner" onClick={onClick} aria-label={muted ? 'Sound settings (muted)' : 'Sound settings'}>
+      <Icon name={muted ? 'muted' : 'sound'} /><span>Sound</span>
+    </button>
   );
 }
 
@@ -165,12 +183,13 @@ function PodArt() {
   );
 }
 
-export function Instructions({ onBack }: { onBack(): void }) {
+export function Instructions({ onBack, onComputer }: { onBack(): void; onComputer?(): void }) {
   const ref = useModal<HTMLDivElement>(onBack);
   const titleId = useId();
   return (
     <div className="screen dim" ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <Plate className="howto" title="How to play" titleId={titleId} meta={<Btn data-autofocus onClick={onBack}>Back</Btn>}>
+        <div className="howto-body" tabIndex={0} aria-label="How to play">
         <div className="howto-grid">
           <figure className="howto-panel">
             <div className="howto-art move-art">
@@ -183,16 +202,16 @@ export function Instructions({ onBack }: { onBack(): void }) {
                 <Keycap label="Down"><Arrow dir="down" /></Keycap><Keycap label="Right"><Arrow dir="right" /></Keycap>
               </div>
             </div>
-            <figcaption><h3>Walk the ship</h3><p>Move up, down, left and right with WASD or the arrow keys.</p></figcaption>
+            <figcaption><h3>Walk the ship</h3><p>Move with WASD or the arrow keys. Hold two keys to move diagonally.</p></figcaption>
           </figure>
 
           <figure className="howto-panel">
             <div className="howto-art rescue-art">
               <AstronautArt className="howto-astro" facing="right" battery={0.6} />
-              <div className="rescue-bubble"><Keycap tone="orange">E</Keycap><span className="cost-chip">−1</span></div>
+              <div className="rescue-bubble"><Keycap tone="orange" wide>Enter</Keycap><span className="cost-chip">−1</span></div>
               <AstronautArt className="howto-astro" suit={crewSuit(0)} waving facing="left" />
             </div>
-            <figcaption><h3>Rescue the crew</h3><p>Stand next to a waving astronaut and press <Keycap>E</Keycap>. Rescuing an astronaut costs 1 battery. You can leave anyone behind.</p></figcaption>
+            <figcaption><h3>Rescue the crew</h3><p>Stand next to a waving astronaut and press <Keycap wide>Enter</Keycap>. Rescuing an astronaut costs 1 battery. You can leave anyone behind.</p></figcaption>
           </figure>
 
           <figure className="howto-panel">
@@ -201,21 +220,30 @@ export function Instructions({ onBack }: { onBack(): void }) {
           </figure>
 
           <figure className="howto-panel">
-            <div className="howto-art pod-row"><PodArt /><div className="rescue-bubble"><Keycap tone="orange">E</Keycap><span className="cost-chip free">free</span></div></div>
-            <figcaption><h3>Launch the escape pod</h3><p>Reach the escape pod and press <Keycap>E</Keycap> at its console. If the pod falls out of reach you can still save crew, but the run ends when your battery runs out.</p></figcaption>
+            <div className="howto-art pod-row"><PodArt /><div className="rescue-bubble"><Keycap tone="orange" wide>Enter</Keycap><span className="cost-chip free">free</span></div></div>
+            <figcaption><h3>Launch the escape pod</h3><p>Reach the escape pod and press <Keycap wide>Enter</Keycap> at its console. If the pod falls out of reach you can still save crew, but the run ends when your battery runs out.</p></figcaption>
           </figure>
         </div>
+        {onComputer && (
+          <div className="howto-dp">
+            <Icon name="bolt" />
+            <p><b>The DP Approach:</b> Dynamic Programming finds the optimal result for every ship. After each run, the DP Analysis shows where your route and the optimal route split.</p>
+            <Btn onClick={onComputer}>See how DP works</Btn>
+          </div>
+        )}
         <footer className="howto-keys">
-          <span><Keycap>E</Keycap><Keycap wide>Space</Keycap> Rescue or launch</span>
+          <span><Keycap wide>Enter</Keycap> Rescue or launch</span>
           <span><Keycap wide>Esc</Keycap><Keycap>P</Keycap> Pause</span>
+          <span><Keycap>M</Keycap> Ship map</span>
           <span><Keycap>R</Keycap> Restart the map</span>
         </footer>
+        </div>
       </Plate>
     </div>
   );
 }
 
-export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMenu(): void; onInstructions(): void; seedCode: string; hud?: HudSnapshot }) {
+export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMenu(): void; onInstructions(): void; onMap?(): void; onSound?(): void; seedCode: string; hud?: HudSnapshot }) {
   const ref = useModal<HTMLDivElement>(props.onResume);
   const titleId = useId();
   const h = props.hud;
@@ -225,8 +253,10 @@ export function PauseMenu(props: { onResume(): void; onRestart(): void; onMainMe
         <div className="pause-body">
           <nav className="menu-stack" aria-label="Pause menu">
             <Btn kind="primary" data-autofocus onClick={props.onResume}>Resume</Btn>
+            {props.onMap && <Btn onClick={props.onMap}>Ship map</Btn>}
             <Btn onClick={props.onRestart}>Restart map</Btn>
             <Btn onClick={props.onInstructions}>How to play</Btn>
+            {props.onSound && <Btn onClick={props.onSound}>Sound</Btn>}
             <Btn onClick={props.onMainMenu}>Main menu</Btn>
           </nav>
           {h && (
@@ -343,37 +373,65 @@ function EndArt({ won }: { won: boolean }) {
   );
 }
 
-export function EndScreen(props: { outcome: 'victory' | 'gameover'; stats: EndStats; onRestart(): void; onNewGame(): void; onMainMenu(): void }) {
+/** Seconds the result screen shows before the DP Analysis opens by itself. */
+export const AUTO_DEBRIEF_SECONDS = 4;
+
+export function EndScreen(props: {
+  outcome: 'victory' | 'gameover'; stats: EndStats; onRestart(): void; onNewGame(): void; onMainMenu(): void;
+  onDebrief?(): void; autoDebrief?: boolean; onAutoDebrief?(): void;
+}) {
   const ref = useModal<HTMLDivElement>();
+  const [left, setLeft] = useState(AUTO_DEBRIEF_SECONDS);
+  const auto = props.autoDebrief && props.onAutoDebrief;
+  useEffect(() => {
+    if (!auto) return;
+    const id = setInterval(() => setLeft((n) => n - 1), 1000);
+    return () => clearInterval(id);
+  }, [auto]);
+  useEffect(() => { if (auto && left <= 0) props.onAutoDebrief!(); }, [auto, left]); // eslint-disable-line react-hooks/exhaustive-deps
   const { hud: h, bestRescued, bestRemaining } = props.stats;
   const won = props.outcome === 'victory';
   const optimal = won && h.rescued === bestRescued && h.battery === bestRemaining;
   return (
     <div className={`screen dim end ${won ? 'won' : 'lost'}`} ref={ref} role="dialog" aria-modal="true" aria-labelledby="end-title">
       <Plate className="end-plate" title={<span id="end-title">{won ? 'You escaped!' : 'Battery depleted'}</span>}>
-        <EndArt won={won} />
-        <p className="end-lead">
-          {won ? `The pod launched with ${h.rescued} of ${h.total} astronauts beamed aboard.`
-            : `Your pack ran dry with the escape pod out of reach. ${h.rescued ? `The ${h.rescued} you beamed out are safe.` : 'Nobody was beamed out.'}`}
-        </p>
-        <div className="end-crew" aria-label={`${h.rescued} of ${h.total} rescued`}>
-          {h.crew.map((saved, id) => <Helmet key={id} suit={crewSuit(id)} saved={saved} />)}
+        <div className="end-grid">
+          <div className="end-visual">
+            <EndArt won={won} />
+            <div className="end-crew" aria-label={`${h.rescued} of ${h.total} rescued`}>
+              {h.crew.map((saved, id) => <Helmet key={id} suit={crewSuit(id)} saved={saved} />)}
+            </div>
+          </div>
+          <div className="end-info">
+            <p className="end-lead">
+              {won ? `The pod launched with ${h.rescued} of ${h.total} astronauts beamed aboard.`
+                : `Your pack ran dry with the escape pod out of reach. ${h.rescued ? `The ${h.rescued} you beamed out are safe.` : 'Nobody was beamed out.'}`}
+            </p>
+            <dl className="end-stats" data-testid="end-stats">
+              <div><dt>Rescued</dt><dd data-testid="end-rescued">{h.rescued} / {h.total}</dd></div>
+              <div><dt>Battery used</dt><dd data-testid="end-used">{h.maxBattery - h.battery}</dd></div>
+              <div><dt>Battery left</dt><dd data-testid="end-left">{h.battery}</dd></div>
+              <div><dt>Rooms entered</dt><dd>{h.transitions}</dd></div>
+            </dl>
+            <div className={`end-best${optimal ? ' optimal' : ''}`}>
+              {optimal && <span className="stamp" aria-hidden="true"><Icon name="star" />Optimal</span>}
+              <p data-testid="end-best">
+                {optimal ? 'Optimal! You matched the best possible result on this map.'
+                  : `Maximum achievable (DP): ${bestRescued} rescued with ${bestRemaining} battery left.`}
+              </p>
+            </div>
+          </div>
         </div>
-        <dl className="end-stats" data-testid="end-stats">
-          <div><dt>Rescued</dt><dd data-testid="end-rescued">{h.rescued} / {h.total}</dd></div>
-          <div><dt>Battery used</dt><dd data-testid="end-used">{h.maxBattery - h.battery}</dd></div>
-          <div><dt>Battery left</dt><dd data-testid="end-left">{h.battery}</dd></div>
-          <div><dt>Rooms entered</dt><dd>{h.transitions}</dd></div>
-        </dl>
-        <div className={`end-best${optimal ? ' optimal' : ''}`}>
-          {optimal && <span className="stamp" aria-hidden="true"><Icon name="star" />Optimal</span>}
-          <p data-testid="end-best">
-            {optimal ? 'Optimal! That is the best possible result on this map.'
-              : `Best possible on this map: ${bestRescued} rescued with ${bestRemaining} battery left.`}
-          </p>
-        </div>
+        {props.onDebrief && (
+          <button className={`debrief-cta${auto ? ' counting' : ''}`} data-autofocus onClick={auto ? props.onAutoDebrief : props.onDebrief}
+            style={auto ? ({ '--auto': `${AUTO_DEBRIEF_SECONDS}s` } as React.CSSProperties) : undefined}>
+            <span className="cta-title"><Icon name="bolt" /><span className="t-long">Dynamic Programming Analysis</span><span className="t-short" aria-hidden="true">DP Analysis</span>{auto && <span className="cta-count" aria-live="polite">opens in {Math.max(0, left)} s</span>}</span>
+            <span className="cta-text">Your Route against the Optimal Route (DP), and the decisions the DP solver found costly.</span>
+            {auto && <span className="cta-bar" aria-hidden="true" />}
+          </button>
+        )}
         <div className="end-actions">
-          <Btn kind="primary" data-autofocus onClick={props.onRestart}>Retry this map</Btn>
+          <Btn kind="primary" data-autofocus={!props.onDebrief || undefined} onClick={props.onRestart} title="Retry this map from the start"><Icon name="restart" />Retry this map</Btn>
           <Btn onClick={props.onNewGame}>New map</Btn>
           <Btn onClick={props.onMainMenu}>Main menu</Btn>
         </div>
