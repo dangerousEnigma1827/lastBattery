@@ -4,7 +4,8 @@
 // read straight from explore(); nothing is recomputed differently for display.
 
 import { astronautsByRoom } from './map';
-import { isStranded, type Action, type RunState } from './rules';
+import { outlookFrom } from './debrief';
+import { isStranded, step, type Action, type RunState } from './rules';
 import { bestWithin, canonicalMask, dpAt, explore, INF, popcount, reconstruct, type Exploration } from './solver';
 import type { LogicalMap, RoomId } from './types';
 
@@ -134,3 +135,38 @@ export function maskInWords(map: LogicalMap, mask: number, name: (room: RoomId) 
 
 /** The mask as bits, crew K-1 .. 0 (the computer's own notation). */
 export const maskBits = (mask: number, K: number) => (K ? mask.toString(2).padStart(K, '0') : '-');
+
+export interface DecisionExplained {
+  /** Step index (1-based) of your action. */
+  readonly index: number;
+  readonly yours: Action;
+  /** State you were in when you decided. */
+  readonly before: RunState;
+  /** Battery your action cost (from the rules: before - after). */
+  readonly spent: number;
+  /** Most rescues still achievable before / after your action (null after = the pod went out of reach). */
+  readonly achievableBefore: number;
+  readonly achievableAfter: number | null;
+  /** The DP's best move from the same state, and what stays achievable after it (always achievableBefore). */
+  readonly best: Action | null;
+  readonly bestAfter: number | null;
+  /** The search the computer ran from your state (its table, answer and best path). */
+  readonly trace: DPTrace;
+}
+
+/** Explains one decision: what it cost, and what the DP would have done from the same state. */
+export function explainDecision(map: LogicalMap, steps: readonly { readonly action: Action | null; readonly state: RunState; readonly outlook: { readonly rescued: number } | null }[], index: number): DecisionExplained {
+  const prev = steps[index - 1]!, cur = steps[index]!;
+  if (!prev.outlook || !cur.action) throw new Error(`step ${index} is not a decision with something to lose`);
+  const best = bestMove(map, prev.state);
+  let bestAfter: number | null = null;
+  if (best) {
+    const r = step(map, prev.state, best);
+    if (r.ok) bestAfter = outlookFrom(map, r.state)?.rescued ?? null;
+  }
+  return {
+    index, yours: cur.action, before: prev.state, spent: prev.state.battery - cur.state.battery,
+    achievableBefore: prev.outlook.rescued, achievableAfter: cur.outlook?.rescued ?? null,
+    best, bestAfter, trace: traceFrom(map, prev.state),
+  };
+}

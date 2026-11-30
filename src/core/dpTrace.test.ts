@@ -177,3 +177,30 @@ describe('the DP from mid-run states', () => {
     }
   });
 });
+
+describe('decisions explained', () => {
+  it('for every costly decision of bot runs: real cost, the drop, and a best move that keeps everything (90 maps)', async () => {
+    const { runBot, BOT_STRATEGIES } = await import('./bots');
+    const { debrief } = await import('./debrief');
+    const { explainDecision } = await import('./dpTrace');
+    let n = 0;
+    for (let i = 0; i < 90; i++) {
+      const g = generateMap(BigInt(83_000 + i), DIFFICULTIES[i % 3]!);
+      for (const s of BOT_STRATEGIES) {
+        const d = debrief(g.logical, g.solution, runBot(g.logical, s).actions);
+        for (const c of d.costly) {
+          const e = explainDecision(g.logical, d.you.steps, c.index);
+          expect(e.achievableBefore).toBe(c.before);
+          expect(e.achievableAfter).toBe(c.after);
+          expect(e.spent).toBe(e.yours.kind === 'activatePod' ? 0 : 1);
+          expect(e.best).not.toBeNull();
+          expect(e.bestAfter).toBe(e.achievableBefore); // optimal substructure: the best move loses nothing
+          expect(popcount(e.trace.answer!.mask)).toBe(e.achievableBefore); // the search from that state agrees
+          expect(e.trace.order[0]!.value).toBe(0);
+          n++;
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(50);
+  });
+});

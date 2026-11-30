@@ -6,7 +6,7 @@ import { PLAYER_SUIT } from '../render/art/palette';
 import { crewSuit } from './art';
 import { positionAt, walkedBy } from './replay';
 import { drawHelmet, drawRoomLabels, toChart, type ChartFrame } from './shipChart';
-import { BEST, YOU } from './Timeline';
+import { BEST, YOU } from './Progress';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -37,12 +37,12 @@ function tag(ctx: Ctx, x: number, y: number, text: string, bg: string, size: num
 
 export function drawDebriefOverlay(ctx: Ctx, m: GeneratedMap, fr: ChartFrame, r: DebriefRoutes, t: number, time: number): void {
   const k = fr.s;
-  const off = Math.max(1.5, k * 0.14); // the two routes run in offset lanes so overlaps stay readable
-  const lw = Math.max(2, k * 0.2);
+  const off = Math.max(2.5, k * 0.2); // the two routes run in offset lanes so overlaps stay readable
+  const lw = Math.max(4, k * 0.3);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
   // Whole routes, faint: what's still to come.
-  ctx.globalAlpha = 0.28;
+  ctx.globalAlpha = 0.32;
   ctx.strokeStyle = BEST; ctx.lineWidth = lw; ctx.setLineDash([lw * 2.6, lw * 1.8]);
   ctx.beginPath(); for (const leg of r.best) polyline(ctx, fr, leg, off); ctx.stroke();
   ctx.setLineDash([]);
@@ -53,11 +53,22 @@ export function drawDebriefOverlay(ctx: Ctx, m: GeneratedMap, fr: ChartFrame, r:
   // Walked so far, bright (with a dark casing so it reads over any floor).
   const walked = (legs: readonly (readonly Point[])[], color: string, o: number, dashed: boolean) => {
     const parts = walkedBy(legs, t);
-    ctx.strokeStyle = 'rgba(8,16,18,0.75)'; ctx.lineWidth = lw + 3; ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(8,16,18,0.9)'; ctx.lineWidth = lw + 5; ctx.setLineDash([]);
     ctx.beginPath(); for (const p of parts) polyline(ctx, fr, p, o); ctx.stroke();
-    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dashed ? [lw * 2.6, lw * 1.8] : []);
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dashed ? [lw * 2.4, lw * 1.6] : []);
     ctx.beginPath(); for (const p of parts) polyline(ctx, fr, p, o); ctx.stroke();
     ctx.setLineDash([]);
+    // Direction chevrons along the walked part of your route (shape, not just colour).
+    if (!dashed) {
+      ctx.strokeStyle = '#fff8ec'; ctx.lineWidth = Math.max(1.5, lw * 0.35);
+      for (const part of parts) for (let i = 1; i < part.length; i++) {
+        const a = toChart(fr, part[i - 1]!), b = toChart(fr, part[i]!);
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < lw * 6) continue;
+        const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, mx = (a.x + b.x) / 2 + o, my = (a.y + b.y) / 2 + o, c = lw * 0.9;
+        ctx.beginPath(); ctx.moveTo(mx - ux * c - uy * c, my - uy * c + ux * c); ctx.lineTo(mx, my); ctx.lineTo(mx - ux * c + uy * c, my - uy * c - ux * c); ctx.stroke();
+      }
+    }
   };
   walked(r.best, BEST, off, true);
   walked(r.you, YOU, -off, false);
@@ -80,18 +91,28 @@ export function drawDebriefOverlay(ctx: Ctx, m: GeneratedMap, fr: ChartFrame, r:
 
   drawRoomLabels(ctx, m, fr);
 
-  // The walkers: you (your helmet), the best route (a hologram of it), each tagged.
+  // The walkers: you (your helmet in an orange ring) and the best route (a teal diamond), each tagged.
   const start = m.geometry.spawn;
   const bp = toChart(fr, positionAt(r.best, t, start)), yp = toChart(fr, positionAt(r.you, t, start));
-  const tagSize = Math.max(10, Math.min(13, k * 0.75));
+  const tagSize = Math.max(11, Math.min(14, k * 0.8));
+  const W = Math.max(9, Math.min(15, k * 0.85));
+  const bx = bp.x + off, by = bp.y + off;
   ctx.save();
-  ctx.globalAlpha = 0.6 + 0.15 * Math.sin(time * 5);
-  drawHelmet(ctx, bp.x + off, bp.y + off, hr * 1.2, { ...PLAYER_SUIT, body: '#bff3e8', shade: '#7fd3c3', visorDark: '#1d5f57', visorLight: '#e6fffa' }, 'rgba(42,157,143,0.55)');
+  ctx.translate(bx, by); ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#0f1e20'; ctx.fillRect(-W * 0.82, -W * 0.82, W * 1.64, W * 1.64);
+  ctx.fillStyle = BEST; ctx.fillRect(-W * 0.62, -W * 0.62, W * 1.24, W * 1.24);
+  ctx.strokeStyle = '#d9fff5'; ctx.lineWidth = 2; ctx.setLineDash([3, 2]); ctx.strokeRect(-W * 0.62, -W * 0.62, W * 1.24, W * 1.24); ctx.setLineDash([]);
   ctx.restore();
-  ctx.strokeStyle = BEST; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
-  ctx.beginPath(); ctx.arc(bp.x + off, bp.y + off, hr * 1.75, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-  drawHelmet(ctx, yp.x - off, yp.y - off, hr * 1.25, PLAYER_SUIT, YOU);
+  ctx.fillStyle = '#0f1e20'; ctx.beginPath(); ctx.arc(yp.x - off, yp.y - off, W * 1.05, 0, Math.PI * 2); ctx.fill();
+  drawHelmet(ctx, yp.x - off, yp.y - off, W * 0.78, PLAYER_SUIT, YOU);
+  void time;
   const close = Math.hypot(bp.x - yp.x, bp.y - yp.y) < tagSize * 4;
-  tag(ctx, yp.x - off - (close ? tagSize * 1.6 : 0), yp.y - off - hr * 1.9, 'You', YOU, tagSize);
-  tag(ctx, bp.x + off + (close ? tagSize * 1.6 : 0), bp.y + off - hr * 1.9, 'Best', '#1f7a6f', tagSize);
+  tag(ctx, yp.x - off - (close ? tagSize * 1.7 : 0), yp.y - off - W * 1.3, 'YOU', YOU, tagSize);
+  tag(ctx, bx + (close ? tagSize * 1.7 : 0), by - W * 1.3, 'BEST', '#1f7a6f', tagSize);
+  // Step badge (top-right of the plan).
+  const label = `Step ${Math.floor(t)} / ${Math.max(r.you.length, r.best.length)}`;
+  ctx.font = `400 ${Math.round(tagSize * 1.15)}px "Lilita One", sans-serif`;
+  const tw = ctx.measureText(label).width + 18;
+  ctx.fillStyle = 'rgba(8,16,18,0.85)'; ctx.beginPath(); ctx.roundRect(fr.w - tw - 10, 10, tw, tagSize * 2, 4); ctx.fill();
+  ctx.fillStyle = '#e3a72f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, fr.w - tw / 2 - 10, 10 + tagSize);
 }

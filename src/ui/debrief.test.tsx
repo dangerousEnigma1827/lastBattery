@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { runBot } from '../core/bots';
 import { debrief } from '../core/debrief';
+import { explainDecision } from '../core/dpTrace';
 import { GameSession } from '../game/session';
 import { followPath, idle, interact } from '../game/testing/autopilot';
 import { DIFFICULTIES } from '../gen/difficulty';
@@ -67,12 +68,20 @@ describe('debrief screen shows exactly the analysis', () => {
       expect(html).toContain(`data-testid="db-best-rescued">${m.solution.rescued}<`);
       expect(html).toContain(`aria-label="${d.stars} of 3 stars"`);
       expect((html.match(/class="icon star on"/g) ?? []).length).toBe(d.stars);
-      expect(html).toContain(`compared ${m.solution.statesReached.toLocaleString('en-US')} possible situations`);
-      // Each costly decision is a link to its step.
-      for (const c of d.costly.slice(0, 3)) expect(html).toContain(`Show step ${c.index}`);
-      // The step table for screen readers has one row per step (both routes).
-      const rows = (html.match(/<tr><td>/g) ?? []).length;
-      expect(rows).toBe(Math.max(d.you.steps.length, d.best.steps.length));
+      // Each costly decision gets a card with its real numbers and the DP's alternative.
+      for (const c of d.costly.slice(0, 4)) {
+        const e = explainDecision(m.logical, d.you.steps, c.index);
+        expect(html).toContain(`Show step ${c.index}`);
+        expect(html).toContain(`<dt>Most rescues achievable before</dt><dd>${e.achievableBefore}</dd>`);
+        expect(html).toContain(e.achievableAfter === null ? '>pod lost</dd>' : `<dd class="bad">${e.achievableAfter}</dd>`);
+        if (e.best) expect(html).toContain(`keeps <b>${e.bestAfter}</b> achievable`);
+      }
+      if (!d.costly.length) expect(html).toContain('No decision lowered what you could achieve');
+      // The DP table is on the screen, no extra click; no giant step table anywhere.
+      expect(html).toContain('class="dpsim compact');
+      expect(html).not.toContain('<table');
+      expect(html).toContain('Why the best route is optimal');
+      expect(html).toContain('Several routes can tie');
     }
   });
 
@@ -83,5 +92,6 @@ describe('debrief screen shows exactly the analysis', () => {
     expect(html).toContain('aria-label="3 of 3 stars"');
     expect(html).toContain('You matched the best possible result');
     expect(html).not.toContain('Show step');
+    expect(html).toContain('No decision lowered what you could achieve');
   });
 });
