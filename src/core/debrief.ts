@@ -177,6 +177,6 @@ export function insights(d: Debrief, name: (room: RoomId) => string): Insight[] 
   if (you.revisits > best.revisits) {
     say(`You re-entered rooms ${you.revisits} ${you.revisits === 1 ? 'time' : 'times'} (the best route: ${best.revisits}); each re-entry costs 1.`, 'revisits');
   }
-  say(`To find the best route, the ship's computer compared ${d.statesCompared.toLocaleString('en-US')} possible situations (room and rescues so far).`, 'dp');
+  say(`To find the optimal route, the DP solver compared ${d.statesCompared.toLocaleString('en-US')} possible situations (room and rescues so far).`, 'dp');
   return out;
 }

@@ -89,7 +89,7 @@ export function App() {
   const run: RunConfig | null = state.run;
   useEffect(() => {
     if (controller && run) controller.start(run);
-  }, [controller, run?.seed, run?.difficulty, run?.attempt, run?.prototype]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [controller, run?.seed, run?.difficulty, run?.attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     controller?.setRunning(running);
@@ -120,7 +120,6 @@ export function App() {
           onInstructions={() => dispatch({ type: 'OPEN_INSTRUCTIONS' })}
           onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })}
           onSound={() => dispatch({ type: 'OPEN_SOUND' })}
-          onPrototype={import.meta.env.DEV ? () => dispatch({ type: 'NEW_GAME', seed: 0n, difficulty: 'easy', prototype: true }) : undefined}
         />
       )}
       {scr.name === 'instructions' && <Instructions onBack={() => dispatch({ type: 'BACK' })} onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })} />}
@@ -150,8 +149,8 @@ export function App() {
           onRestart={() => dispatch({ type: 'RESTART' })}
           onNewGame={() => newGame(newSeed(), state.run!.difficulty)}
           onMainMenu={() => dispatch({ type: 'MAIN_MENU' })}
-          onDebrief={state.run?.prototype ? undefined : () => dispatch({ type: 'OPEN_DEBRIEF' })}
-          autoDebrief={!state.run?.prototype && !debriefSeen.current.has(runKey(state.run))}
+          onDebrief={() => dispatch({ type: 'OPEN_DEBRIEF' })}
+          autoDebrief={!debriefSeen.current.has(runKey(state.run))}
           onAutoDebrief={() => { debriefSeen.current.add(runKey(state.run)); dispatch({ type: 'OPEN_DEBRIEF' }); }}
         />
       )}

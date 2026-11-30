@@ -73,7 +73,7 @@ export function Progress({ you, best, t, onSeek, battery }: { you: readonly RunS
   const lanes: Lane[] = [
     { title: 'Battery left', hint: 'each room entry or rescue costs 1', you: you.map((s) => s.state.battery), best: best.map((s) => s.state.battery), max: battery },
     { title: 'Crew rescued', hint: 'so far', you: you.map((s) => s.state.rescues), best: best.map((s) => s.state.rescues), max: Math.max(1, bestFinal, you.at(-1)!.state.rescues) },
-    { title: 'Most rescues still achievable', hint: 'the computer re-solves from each state', you: you.map((s) => s.outlook?.rescued ?? null), best: best.map(() => bestFinal), max: Math.max(1, bestFinal), drops },
+    { title: 'Most rescues still achievable', hint: 'the DP solver re-solves from each state', you: you.map((s) => s.outlook?.rescued ?? null), best: best.map(() => bestFinal), max: Math.max(1, bestFinal), drops },
   ];
   const cur = (l: Lane, who: 'you' | 'best') => { const v = l[who][Math.min(k, l[who].length - 1)]; return v === null || v === undefined ? 'lost' : String(v); };
   const labelW = Math.min(230, Math.max(150, W * 0.26));

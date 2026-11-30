@@ -5,7 +5,7 @@ import { EXAMPLE_MAP, exampleFacts } from '../core/example';
 import { initialState, step } from '../core/rules';
 import { ShipsComputer } from './Computer';
 
-describe("ship's computer explainer: every number comes from the solver", () => {
+describe("The DP Approach explainer: every number comes from the solver", () => {
   const f = exampleFacts();
 
   it('the example teaches what it claims: going to the nearest crew first lowers the best result', () => {

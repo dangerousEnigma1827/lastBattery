@@ -8,8 +8,6 @@ export interface RunConfig {
   readonly difficulty: Difficulty;
   /** Bumped on every (re)start so the game view knows to rebuild, even for the same seed. */
   readonly attempt: number;
-  /** Phase 5 visual prototype scene instead of a generated map. */
-  readonly prototype?: boolean;
 }
 
 export type ConfirmAction = 'restart' | 'mainMenu';
@@ -17,7 +15,7 @@ export type ConfirmAction = 'restart' | 'mainMenu';
 export type Screen =
   | { readonly name: 'menu' }
   | { readonly name: 'instructions'; readonly back: 'menu' | 'paused' }
-  /** The ship's computer solves this map before the run starts (every run). */
+  /** The DP solver solves this map before the run starts (every run). */
   | { readonly name: 'briefing' }
   | { readonly name: 'playing' }
   | { readonly name: 'paused' }
@@ -26,7 +24,7 @@ export type Screen =
   | { readonly name: 'victory' }
   | { readonly name: 'gameover' }
   | { readonly name: 'debrief'; readonly back: 'victory' | 'gameover' }
-  /** "How the ship's computer thinks"; returns to exactly the screen it was opened from. */
+  /** "The DP Approach"; returns to exactly the screen it was opened from. */
   | { readonly name: 'computer'; readonly back: Screen }
   /** Sound settings; returns to exactly the screen it was opened from. */
   | { readonly name: 'sound'; readonly back: Screen };
@@ -38,7 +36,7 @@ export interface AppState {
 }
 
 export type AppAction =
-  | { readonly type: 'NEW_GAME'; readonly seed: bigint; readonly difficulty: Difficulty; readonly prototype?: boolean }
+  | { readonly type: 'NEW_GAME'; readonly seed: bigint; readonly difficulty: Difficulty; }
   | { readonly type: 'OPEN_INSTRUCTIONS' }
   | { readonly type: 'OPEN_MAP' }
   | { readonly type: 'OPEN_DEBRIEF' }
@@ -58,14 +56,10 @@ export type AppAction =
 export const initialAppState: AppState = { screen: { name: 'menu' }, run: null };
 
 const restart = (s: AppState): AppState =>
-  s.run ? { screen: s.run.prototype ? { name: 'playing' } : { name: 'briefing' }, run: { ...s.run, attempt: s.run.attempt + 1 } } : s;
-/** A new run opens on its briefing (the dev prototype room skips it). */
-const startRun = (a: { seed: bigint; difficulty: Difficulty; prototype?: boolean }): AppState => {
-  const run = newRun(a);
-  return { screen: run.prototype ? { name: 'playing' } : { name: 'briefing' }, run };
-};
-const newRun = (a: { seed: bigint; difficulty: Difficulty; prototype?: boolean }): RunConfig =>
-  a.prototype ? { seed: a.seed, difficulty: a.difficulty, attempt: 0, prototype: true } : { seed: a.seed, difficulty: a.difficulty, attempt: 0 };
+  s.run ? { screen: { name: 'briefing' }, run: { ...s.run, attempt: s.run.attempt + 1 } } : s;
+/** A new run opens on its briefing. */
+const startRun = (a: { seed: bigint; difficulty: Difficulty }): AppState =>
+  ({ screen: { name: 'briefing' }, run: { seed: a.seed, difficulty: a.difficulty, attempt: 0 } });
 const toMenu = (): AppState => ({ screen: { name: 'menu' }, run: null });
 
 /** Transition table. Any action not listed for the current screen leaves the state unchanged. */

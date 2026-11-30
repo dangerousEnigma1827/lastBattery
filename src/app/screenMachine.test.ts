@@ -18,8 +18,6 @@ describe('app state machine', () => {
     expect(simulationRuns(b)).toBe(false);
     expect(go(b, START).screen).toEqual({ name: 'playing' });
     expect(go(b, { type: 'MAIN_MENU' })).toEqual(initialAppState);
-    // The dev prototype room skips it.
-    expect(go(initialAppState, { ...NEW, prototype: true } as AppAction).screen).toEqual({ name: 'playing' });
   });
 
   it('menu -> new game starts playing with the chosen difficulty and seed', () => {
@@ -63,7 +61,7 @@ describe('app state machine', () => {
     }
   });
 
-  it("the ship's computer explainer opens from the menu, How to play and the debrief, and returns to exactly that screen", () => {
+  it("The DP Approach explainer opens from the menu, How to play and the debrief, and returns to exactly that screen", () => {
     expect(go(initialAppState, { type: 'OPEN_COMPUTER' }, { type: 'BACK' })).toEqual(initialAppState);
     const howto = go(initialAppState, { type: 'OPEN_INSTRUCTIONS' });
     expect(go(howto, { type: 'OPEN_COMPUTER' }, { type: 'BACK' })).toEqual(howto);
@@ -99,7 +97,7 @@ describe('app state machine', () => {
     expect(simulationRuns(asking)).toBe(false);
     expect(go(asking, { type: 'CANCEL' })).toEqual(playing);
     const restarted = go(asking, { type: 'CONFIRM' });
-    expect(restarted.screen.name).toBe('briefing'); // every run opens on the ship's computer briefing
+    expect(restarted.screen.name).toBe('briefing'); // every run opens on the mission briefing
     expect(restarted.run).toEqual({ seed: 42n, difficulty: 'hard', attempt: 1 }); // same map, new attempt
   });
 

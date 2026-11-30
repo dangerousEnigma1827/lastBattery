@@ -70,7 +70,6 @@ export function MainMenu(props: {
   onInstructions(): void;
   onComputer?(): void;
   onSound?(): void;
-  onPrototype?(): void;
 }) {
   const ref = useModal<HTMLDivElement>();
   const [seedText, setSeedText] = useState('');
@@ -93,10 +92,10 @@ export function MainMenu(props: {
           <Btn kind="primary" size="big" data-autofocus onClick={() => props.onNewGame()}>New game</Btn>
           <div className="menu-pair">
             <Btn onClick={props.onInstructions}>How to play</Btn>
-            {props.onComputer && <Btn onClick={props.onComputer}><Icon name="bolt" />Ship's computer</Btn>}
+            {props.onComputer && <Btn onClick={props.onComputer}><Icon name="bolt" />The DP Approach</Btn>}
           </div>
         </div>
-        <p className="menu-dp"><b>A Dynamic Programming game:</b> the ship's computer solves every map exactly, then replays your route against the best one.</p>
+        <p className="menu-dp"><b>Built on Dynamic Programming:</b> a DP solver finds the optimal result for every ship, then compares your route with the optimal route.</p>
         <div className="menu-foot">
           <details className="seed">
           <summary>Play a specific map</summary>
@@ -114,7 +113,6 @@ export function MainMenu(props: {
           </div>
           {seedError && <p className="error" role="alert">That isn't a map code. Codes look like LB-2LJGTN9A21MVG.</p>}
           </details>
-          {props.onPrototype && <button className="text-link" onClick={props.onPrototype}>Prototype room</button>}
         </div>
       </div>
     </div>
@@ -191,6 +189,7 @@ export function Instructions({ onBack, onComputer }: { onBack(): void; onCompute
   return (
     <div className="screen dim" ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <Plate className="howto" title="How to play" titleId={titleId} meta={<Btn data-autofocus onClick={onBack}>Back</Btn>}>
+        <div className="howto-body" tabIndex={0} aria-label="How to play">
         <div className="howto-grid">
           <figure className="howto-panel">
             <div className="howto-art move-art">
@@ -228,8 +227,8 @@ export function Instructions({ onBack, onComputer }: { onBack(): void; onCompute
         {onComputer && (
           <div className="howto-dp">
             <Icon name="bolt" />
-            <p><b>The ship's computer</b> works out the best possible result for every map with Dynamic Programming. After each run, the debrief shows where your route and its route split.</p>
-            <Btn onClick={onComputer}>How it thinks</Btn>
+            <p><b>The DP Approach:</b> Dynamic Programming finds the optimal result for every ship. After each run, the DP Analysis shows where your route and the optimal route split.</p>
+            <Btn onClick={onComputer}>See how DP works</Btn>
           </div>
         )}
         <footer className="howto-keys">
@@ -238,6 +237,7 @@ export function Instructions({ onBack, onComputer }: { onBack(): void; onCompute
           <span><Keycap>M</Keycap> Ship map</span>
           <span><Keycap>R</Keycap> Restart the map</span>
         </footer>
+        </div>
       </Plate>
     </div>
   );

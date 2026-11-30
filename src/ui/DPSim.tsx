@@ -20,7 +20,7 @@ const PHASE_TEXT: Record<SimPhase, (t: DPTrace, n: (r: RoomId) => string, wave: 
   pod: (t, n) => `The ${n(t.exp.map.pod)} column: every rescued set R that can reach the pod, and its cost dp[pod][R]. Budget B = ${t.budget}.`,
   answer: (t) => t.answer ? `Answer: the largest R with dp[pod][R] ≤ ${t.budget} rescues ${popcount(t.answer.mask)} (cost ${t.answer.value}, ${t.budget - t.answer.value} battery left).` : 'No state at the pod fits the budget: the pod is out of reach.',
   path: () => 'Tracing back through the parent of each state gives one best route, step by step.',
-  done: (t) => t.answer ? `One optimal route: ${t.path.length - 1} actions to rescue ${popcount(t.answer.mask)}. Other routes may tie; the computer keeps the first it found.` : 'Nothing fits the budget from here.',
+  done: (t) => t.answer ? `One optimal route: ${t.path.length - 1} actions to rescue ${popcount(t.answer.mask)}. Other optimal routes may tie; the solver keeps the first it found.` : 'Nothing fits the budget from here.',
 };
 
 /** Short room labels for column headers. */

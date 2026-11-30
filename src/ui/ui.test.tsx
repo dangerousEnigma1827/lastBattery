@@ -107,3 +107,19 @@ describe('screens', () => {
     for (const b of ['Retry this map', 'New map', 'Main menu']) expect(text(lost)).toContain(b);
   });
 });
+
+describe('DP terminology and the player-facing menu', () => {
+  const menu = text(renderToStaticMarkup(<MainMenu difficulty="normal" onDifficulty={noop} onNewGame={noop} onInstructions={noop} onComputer={noop} />));
+  const howto = text(renderToStaticMarkup(<Instructions onBack={noop} onComputer={noop} />));
+
+  it('introduces the algorithm as The DP Approach, never as a ship computer', () => {
+    expect(menu).toContain('The DP Approach');
+    expect(menu).toContain('Dynamic Programming');
+    expect(howto).toContain('The DP Approach');
+    for (const t of [menu, howto]) expect(t.toLowerCase()).not.toContain('computer');
+  });
+
+  it('has no developer prototype room', () => {
+    expect(menu.toLowerCase()).not.toContain('prototype');
+  });
+});

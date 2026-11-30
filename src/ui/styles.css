@@ -106,7 +106,11 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 .plate-meta .btn { width: auto; font-size: 1rem; }
 .plate-foot { margin: 1.1em 0 0; font-size: 0.82rem; color: #7a7266; font-variant-numeric: tabular-nums; }
 
-.screen { position: absolute; inset: 0; display: grid; place-items: safe center; padding: 20px; box-sizing: border-box; overflow-y: auto; }
+.screen { position: absolute; inset: 0; display: grid; place-items: safe center; box-sizing: border-box; overflow-y: auto;
+  --pad: clamp(8px, 2.2vmin, 20px);
+  padding: max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)) max(var(--pad), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left)); }
+/* Overlays never grow past the visible viewport: a plate that can't fit scrolls inside, under its header. */
+.screen > .plate { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .screen.dim { background: rgba(23, 17, 42, 0.7); }
 
 @keyframes plate-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
@@ -171,39 +175,43 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 .text-link { margin-top: 1.2em; padding: 0; border: 0; background: none; color: var(--amber); font-weight: 800; font-size: 0.88rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- How to play ---------- */
-.plate.howto { width: min(920px, 100%); }
-.howto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+/* Header pinned; the body only scrolls if the screen truly can't hold it (art and text shrink with height first). */
+.plate.howto { width: min(1080px, 100%); display: flex; flex-direction: column; overflow: hidden; --art-h: 132px; }
+.plate.howto .plate-head { flex: none; }
+.howto-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -6px; padding-right: 6px; }
+.howto-body:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.howto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8px, 1.6vh, 14px); }
 .howto-panel { margin: 0; display: grid; grid-template-rows: auto 1fr; background: var(--hull-lt); border: 2px solid var(--hull-sh); border-radius: 4px; overflow: hidden; }
-.howto-art { height: 132px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 12px; background: #e2dacb;
+.howto-art { height: var(--art-h); display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 12px; background: #e2dacb;
   background-image: linear-gradient(var(--hull-sh) 1px, transparent 1px), linear-gradient(90deg, var(--hull-sh) 1px, transparent 1px); background-size: 22px 22px; background-position: -1px -1px; }
-.howto-astro { width: 64px; height: 112px; flex: none; }
+.howto-astro { height: calc(var(--art-h) - 18px); width: auto; aspect-ratio: 64 / 112; flex: none; }
 .key-cluster { display: grid; grid-template-columns: repeat(3, auto); grid-template-areas: '. u .' 'l d r'; gap: 4px; font-size: 1.1rem; }
 .key-cluster > :nth-child(1) { grid-area: u; } .key-cluster > :nth-child(2) { grid-area: l; } .key-cluster > :nth-child(3) { grid-area: d; } .key-cluster > :nth-child(4) { grid-area: r; }
 .key-cluster .keycap { margin: 0; }
 .rescue-bubble { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--steel-dk); border-radius: 6px; font-size: 1.25rem; position: relative; align-self: center; }
 .cost-chip { font: 400 1rem/1 var(--display); color: var(--steel-dk); background: var(--amber); padding: 4px 7px; border-radius: 4px; }
 .cost-chip.free { background: var(--charge); }
-.rooms-diagram { width: 100%; max-width: 320px; height: 116px; }
+.rooms-diagram { width: 100%; max-width: 320px; height: calc(var(--art-h) - 14px); }
 .dg-chip { font: 400 15px var(--display); fill: #fff; }
 .dg-cost { font: 400 17px var(--display); fill: var(--steel-dk); }
 .dg-label { font: 800 12px var(--body); fill: var(--steel-dk); }
 .pod-row { gap: 22px; }
-.pod-art { height: 112px; width: auto; }
+.pod-art { height: calc(var(--art-h) - 18px); width: auto; }
 .howto-panel figcaption { padding: 12px 16px 16px; }
 .howto-panel h3 { margin: 0 0 0.3em; font: 400 1.35rem/1.1 var(--display); color: var(--steel-dk); }
 .howto-panel p { margin: 0; font-size: 0.95rem; line-height: 1.5; color: #4a4540; max-width: 40em; }
 .howto-panel p .keycap { font-size: 0.85em; }
-.howto-keys { display: flex; flex-wrap: wrap; gap: 0.6em 1.6em; margin-top: 14px; font-weight: 800; color: #4a4540; font-size: 0.95rem; }
+.howto-keys { display: flex; flex-wrap: wrap; gap: 0.6em 1.6em; margin-top: clamp(8px, 1.6vh, 14px); font-weight: 800; color: #4a4540; font-size: 0.95rem; }
 .howto-keys span { display: inline-flex; align-items: center; gap: 0.2em; }
 
-.howto-dp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 14px; border-radius: 4px;
+.howto-dp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: clamp(8px, 1.6vh, 12px); padding: 10px 14px; border-radius: 4px;
   background: var(--steel-dk); color: var(--text-on-steel); }
 .howto-dp > .icon { width: 1.6em; height: 1.6em; color: var(--amber); }
 .howto-dp p { margin: 0; font-size: 0.9rem; line-height: 1.4; font-weight: 750; color: #d9d0c0; }
 .howto-dp b { color: var(--amber); font-weight: 900; }
 .howto-dp .btn { width: auto; font-size: 1rem; }
 
-/* ---------- Briefing and the ship's computer: the DP, on a terminal, within the viewport ---------- */
+/* ---------- Briefing and The DP Approach: the DP, on a terminal, within the viewport ---------- */
 .brief-screen { padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); overflow: hidden; }
 .plate.briefing { width: min(1400px, 100%); box-sizing: border-box;
   height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)) - 4px); max-height: 940px;
@@ -268,7 +276,7 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 .sp-a { color: #8fb5ab; }
 .dpsim.compact .sim-body { grid-template-columns: minmax(0, 1fr) 13em; }
 
-/* ---------- The ship's computer (explainer steps) ---------- */
+/* ---------- The DP Approach (explainer steps) ---------- */
 .cpu-icon { color: var(--teal); }
 .cpu-steps { margin: 0; padding: 0; list-style: none; counter-reset: cpu; display: flex; flex-direction: column; gap: 8px; }
 .cpu-steps li { counter-increment: cpu; position: relative; padding-left: 2.6em; }
@@ -471,7 +479,7 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 @keyframes prompt-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 /* ---------- Ship map ---------- */
-.plate.shipmap { width: min(1240px, 100%); height: min(calc(100vh - 40px), 860px); display: grid; grid-template-columns: 1fr minmax(240px, 290px); grid-template-rows: auto minmax(0, 1fr); column-gap: 16px; }
+.plate.shipmap { width: min(1240px, 100%); height: min(calc(100dvh - 40px), 860px); display: grid; grid-template-columns: 1fr minmax(240px, 290px); grid-template-rows: auto minmax(0, 1fr); column-gap: 16px; }
 .shipmap .plate-head { grid-column: 1 / -1; }
 .map-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
 .map-close { display: flex; align-items: center; gap: 14px; }
@@ -740,6 +748,18 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
   .crew-helmets .helmet { width: 1.45em; height: 1.45em; }
   .prompt { white-space: normal; }
   .howto-grid { grid-template-columns: 1fr; }
+  .howto-panel { grid-template-columns: 34% minmax(0, 1fr); }
+  .howto-art { min-height: 96px; padding: 6px; gap: 6px; }
+  .howto-art .key-cluster:last-child { display: none; }
+  .key-cluster { font-size: 0.72rem; }
+  .plate.howto { --art-h: 74px; }
+  .rescue-art .howto-astro { height: 52px; }
+  .rooms-diagram { height: 64px; }
+  .pod-art { height: 60px; }
+  .howto-art .rescue-bubble { font-size: 0.9rem; padding: 4px 5px; }
+  .howto-panel figcaption { padding: 8px 10px; }
+  .howto-panel h3 { font-size: 1.1rem; }
+  .howto-panel p { font-size: 0.84rem; line-height: 1.38; }
   .pause-body { grid-template-columns: 1fr; }
   .snd-row { grid-template-columns: 1fr 3em; }
   .snd-row input[type=range] { grid-column: 1 / -1; grid-row: 2; }
@@ -767,7 +787,7 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
   .db-score tbody th i { width: 15px; margin-right: 4px; }
   .db-actions .btn, .db-actions .btn.primary { flex: 0 0 auto; width: 100%; }
   .tp-keys { display: none; }
-  .plate.shipmap { grid-template-columns: 1fr; grid-template-rows: auto minmax(200px, 1fr) auto; height: calc(100vh - 24px); }
+  .plate.shipmap { grid-template-columns: 1fr; grid-template-rows: auto minmax(200px, 1fr) auto; height: calc(100dvh - 24px); }
   .map-side { overflow: visible; }
   .map-legend, .map-keys { display: none; }
   .terminal { padding: 6px; }
@@ -776,10 +796,28 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
   .end-actions { flex-direction: column; }
   .menu-scrim { background: rgba(23, 17, 42, 0.8); }
 }
+/* Short screens: each How to play panel puts its art beside the text instead of above it. */
+@media (max-height: 899px), (max-width: 760px) {
+  .howto-panel { grid-template-rows: none; grid-template-columns: minmax(150px, 40%) minmax(0, 1fr); }
+  .plate.howto { --art-h: 88px; }
+  .howto-art { height: auto; min-height: 110px; padding: 8px; gap: 8px; flex-wrap: wrap; align-content: center; background-size: 18px 18px; }
+  .key-cluster { font-size: 0.8rem; gap: 3px; }
+  .howto-panel figcaption { align-self: center; }
+  /* Rescue art: the two astronauts face each other above the key bubble. */
+  .rescue-art { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; column-gap: 18px; }
+  .rescue-art .rescue-bubble { grid-column: 1 / -1; grid-row: 2; justify-self: center; font-size: 1rem; }
+  .rescue-art .howto-astro { height: 64px; }
+}
+@media (max-height: 660px) {
+  .logo-battery { font-size: clamp(2.4rem, 9vh, 4rem); }
+  .menu-tag { font-size: 0.95rem; line-height: 1.4; margin: 0.5em 0 0.6em; }
+  .diff-text { min-height: 0; }
+  .diff-slot { padding: 7px 6px 6px; gap: 4px; }
+  .menu-actions { margin: 0.5em 0 0.4em; }
+  .plate.howto { --art-h: 72px; }
+  .howto-art { min-height: 92px; }
+}
 @media (max-height: 760px) {
-  .howto-art { height: 100px; }
-  .howto-astro { height: 88px; width: 50px; }
-  .rooms-diagram, .pod-art { height: 92px; }
   .howto-panel figcaption { padding: 8px 14px 10px; }
   .howto-panel p { font-size: 0.88rem; line-height: 1.4; }
   .plate-head { margin-bottom: 0.7em; }
@@ -792,4 +830,20 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   .hud-critical { animation: none !important; box-shadow: inset 0 0 0 3px rgba(214, 69, 69, 0.45), inset 0 0 130px rgba(214, 69, 69, 0.42); }
   .star-slot.on { animation-delay: 0ms !important; }
+}
+
+/* ---------- Scrollbars: thin steel rails, only where scrolling is real ---------- */
+:root { --sb-track: rgba(23, 17, 42, 0.55); --sb-thumb: #5b5662; --sb-thumb-hi: #7d7784; --sb-thumb-on: var(--amber); }
+.plate { --sb-track: #ddd4c3; --sb-thumb: #a79d8b; --sb-thumb-hi: #8b8274; --sb-thumb-on: var(--orange); }
+.plate .terminal-panel, .plate .terminal, .plate .formula { --sb-track: #1d1a22; --sb-thumb: #4f5a58; --sb-thumb-hi: #6f8d86; --sb-thumb-on: #8fd9c6; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--sb-track); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; min-height: 32px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--sb-thumb-hi); border-width: 1px; }
+::-webkit-scrollbar-thumb:active { background-color: var(--sb-thumb-on); border-width: 1px; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* Firefox has no scrollbar pseudo-elements: the standard properties, with the thumb brightening on hover. */
+@supports (-moz-appearance: none) {
+  * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
+  *:hover { scrollbar-color: var(--sb-thumb-hi) var(--sb-track); }
 }

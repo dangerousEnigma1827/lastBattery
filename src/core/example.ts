@@ -1,4 +1,4 @@
-// A tiny ship used to explain the solver (the "ship's computer" screen). Every number the
+// A tiny ship used to explain the solver (The DP Approach screen). Every number the
 // explanation shows is computed from it by the real solver, never written by hand.
 //
 //   Laboratory (2 crew) --- Cryo Bay (start) --- Medbay (1 crew) --- Escape Pod

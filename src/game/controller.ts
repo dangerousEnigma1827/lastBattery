@@ -5,7 +5,6 @@
 import type { RunConfig } from '../app/screenMachine';
 import { generateMap } from '../gen/generate';
 import { CELL } from '../gen/geometry';
-import { makePrototypeMap } from '../gen/prototype';
 import { GameAudio } from '../audio/gameAudio';
 import { audio } from '../audio/engine';
 import { LOW_WALL_H, WALL_H } from '../render/art/palette';
@@ -81,8 +80,8 @@ export class GameController {
   /** Builds the map for this run (deterministic from seed + difficulty) and resets everything. */
   start(run: RunConfig): void {
     this.run = run;
-    this.session = new GameSession(run.prototype ? makePrototypeMap() : generateMap(run.seed, run.difficulty));
-    this.art = run.prototype || this.renderer === 'illustrated' ? new IllustratedRenderer(this.session) : null;
+    this.session = new GameSession(generateMap(run.seed, run.difficulty));
+    this.art = this.renderer === 'illustrated' ? new IllustratedRenderer(this.session) : null;
     this.floaters.length = 0;
     this.sound.reset();
     this.staticLayer = null;
