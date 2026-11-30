@@ -506,6 +506,7 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 .map-legend { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: 0.85rem; font-weight: 800; color: #5a544b; }
 .map-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .map-legend .helmet { width: 20px; height: 20px; }
+.legend-icon { width: 28px; height: 28px; flex: none; }
 .legend-chip { display: inline-grid; place-items: center; min-width: 20px; height: 18px; border-radius: 9px; background: #17262a; color: #dfeee8; font: 400 0.78rem/1 var(--display); }
 .legend-pod { width: 22px; height: 14px; border: 2px dashed var(--orange); border-radius: 2px; }
 .legend-tick { color: var(--teal); }

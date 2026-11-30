@@ -215,3 +215,68 @@ export function roomInDirection(m: GeneratedMap, from: number, dir: 'up' | 'down
   });
   return best;
 }
+
+/** The escape pod, as an icon: an orange badge with a pod capsule; red and struck through once out of reach. */
+export function drawPodMarker(ctx: Ctx, x: number, y: number, r: number, lost: boolean, t: number, motion = true): void {
+  if (!lost && motion) {
+    const ping = (t * 0.6) % 1;
+    ctx.strokeStyle = `rgba(226,112,29,${0.75 * (1 - ping)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, r * (1.15 + ping * 0.9), 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = '#0f1e20'; ctx.beginPath(); ctx.arc(x, y, r * 1.14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = lost ? CHART.red : CHART.orange; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fff8ec'; ctx.lineWidth = Math.max(1.5, r * 0.14); ctx.stroke();
+  ctx.fillStyle = '#fff8ec';
+  ctx.beginPath(); ctx.moveTo(x, y - r * 0.62); ctx.quadraticCurveTo(x + r * 0.36, y - r * 0.3, x + r * 0.3, y + r * 0.3); ctx.lineTo(x - r * 0.3, y + r * 0.3);
+  ctx.quadraticCurveTo(x - r * 0.36, y - r * 0.3, x, y - r * 0.62); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - r * 0.3, y + r * 0.05); ctx.lineTo(x - r * 0.52, y + r * 0.48); ctx.lineTo(x - r * 0.24, y + r * 0.34); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + r * 0.3, y + r * 0.05); ctx.lineTo(x + r * 0.52, y + r * 0.48); ctx.lineTo(x + r * 0.24, y + r * 0.34); ctx.fill();
+  ctx.fillStyle = lost ? CHART.red : CHART.orange; ctx.beginPath(); ctx.arc(x, y - r * 0.12, r * 0.13, 0, Math.PI * 2); ctx.fill();
+  if (lost) {
+    ctx.strokeStyle = '#0f1e20'; ctx.lineWidth = Math.max(2, r * 0.18); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - r * 0.6, y - r * 0.6); ctx.lineTo(x + r * 0.6, y + r * 0.6); ctx.stroke();
+  }
+}
+
+/** You: a white-rimmed orange disc with your visor, a facing arrow, and a double sonar ping. */
+export function drawPlayerMarker(ctx: Ctx, x: number, y: number, r: number, facing: 'up' | 'down' | 'left' | 'right', t: number, motion = true): void {
+  if (motion) {
+    for (const off of [0, 0.5]) {
+      const ping = (t * 0.7 + off) % 1;
+      ctx.strokeStyle = `rgba(255,214,120,${0.85 * (1 - ping)})`; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x, y, r * (1.3 + ping * 1.8), 0, Math.PI * 2); ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(255,214,120,0.8)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, r * 1.7, 0, Math.PI * 2); ctx.stroke();
+  }
+  const ang = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[facing];
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.fillStyle = '#0f1e20';
+  ctx.beginPath(); ctx.moveTo(r * 2.1, 0); ctx.lineTo(r * 1.05, -r * 0.8); ctx.lineTo(r * 1.05, r * 0.8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd98a';
+  ctx.beginPath(); ctx.moveTo(r * 1.82, 0); ctx.lineTo(r * 1.15, -r * 0.52); ctx.lineTo(r * 1.15, r * 0.52); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#0f1e20'; ctx.beginPath(); ctx.arc(x, y, r * 1.28, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, r * 1.12, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = CHART.orange; ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#9c4f0f'; ctx.beginPath(); ctx.roundRect(x - r * 0.58, y - r * 0.28, r * 1.16, r * 0.56, r * 0.28); ctx.fill();
+  ctx.fillStyle = '#ffc766'; ctx.beginPath(); ctx.roundRect(x - r * 0.44, y - r * 0.18, r * 0.5, r * 0.18, r * 0.09); ctx.fill();
+}
+
+export type CrewStatus = 'aboard' | 'lost' | 'rescued';
+
+/** A crew member: aboard (suit colour), out of reach (grey, struck through in red), rescued (faint, ticked). */
+export function drawCrewMarker(ctx: Ctx, x: number, y: number, r: number, suit: Suit, status: CrewStatus): void {
+  if (status === 'aboard') { drawHelmet(ctx, x, y, r, suit, 'rgba(10,20,22,0.6)'); return; }
+  if (status === 'rescued') {
+    ctx.globalAlpha = 0.45; drawHelmet(ctx, x, y, r * 0.85, suit); ctx.globalAlpha = 1;
+    ctx.fillStyle = CHART.mint; ctx.beginPath(); ctx.arc(x + r * 0.75, y - r * 0.7, r * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0f1e20'; ctx.lineWidth = Math.max(1.5, r * 0.2); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(x + r * 0.5, y - r * 0.7); ctx.lineTo(x + r * 0.7, y - r * 0.5); ctx.lineTo(x + r * 1.02, y - r * 0.92); ctx.stroke();
+    return;
+  }
+  drawHelmet(ctx, x, y, r, { ...suit, body: '#7d8a88', shade: '#55605f', visorDark: '#2b3433', visorLight: '#55605f' }, 'rgba(10,20,22,0.6)');
+  ctx.strokeStyle = CHART.red; ctx.lineWidth = Math.max(2, r * 0.28); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - r * 0.9, y + r * 0.9); ctx.lineTo(x + r * 0.9, y - r * 0.9); ctx.stroke();
+}

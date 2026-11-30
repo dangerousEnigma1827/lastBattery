@@ -7,7 +7,8 @@ import type { GeneratedMap } from '../gen/generate';
 import { PLAYER_SUIT, themeFor } from '../render/art/palette';
 import { Arrow, ArtCanvas, crewSuit, Helmet, Icon, Keycap } from './art';
 import { Btn } from './screens';
-import { CHART, drawChartBase, drawChip, drawHelmet, drawRoomLabels, fitChart, roomAtChart, roomInDirection, toChart, type ChartFrame } from './shipChart';
+import { saveablePerRoom } from '../core/dpTrace';
+import { CHART, drawChartBase, drawChip, drawCrewMarker, drawPlayerMarker, drawPodMarker, drawRoomLabels, type CrewStatus, fitChart, roomAtChart, roomInDirection, toChart, type ChartFrame } from './shipChart';
 import { useModal } from './useModal';
 
 const MAX_ZOOM = 2.5;
@@ -31,6 +32,31 @@ export function useChartBase(m: GeneratedMap) {
     }
     return cache.current;
   };
+}
+
+const statusCache = new WeakMap<GameSession, { key: string; status: CrewStatus[] }>();
+/**
+ * Each crew member: rescued, aboard (can still be saved on some route that reaches the pod), or out
+ * of reach. Exact per room from the DP (crew in one room are interchangeable, so what matters is how
+ * many per room can still be saved; the lowest ids are shown as the saveable ones).
+ */
+export function crewStatus(s: GameSession): CrewStatus[] {
+  const key = `${s.run.room}|${s.run.rescued}|${s.run.battery}|${s.run.escaped}`;
+  const c = statusCache.get(s);
+  if (c && c.key === key) return c.status;
+  const m = s.map.logical;
+  const saveable = saveablePerRoom(m, s.run);
+  const status: CrewStatus[] = m.astronauts.map(() => 'aboard');
+  m.rooms.forEach((r) => {
+    const here = m.astronauts.filter((a) => a.room === r.id);
+    let free = saveable[r.id]! - here.filter((a) => s.run.rescued & (1 << a.id)).length;
+    for (const a of here) {
+      if (s.run.rescued & (1 << a.id)) status[a.id] = 'rescued';
+      else status[a.id] = free-- > 0 ? 'aboard' : 'lost';
+    }
+  });
+  statusCache.set(s, { key, status });
+  return status;
 }
 
 export interface MapFacts {
@@ -164,10 +190,12 @@ export function ShipMap({ session, onClose }: { session: GameSession; onClose():
           </div>
           <p className="map-keys"><Keycap label="Arrow keys"><Arrow dir="right" /></Keycap> select a room &nbsp; <Keycap>Z</Keycap><Keycap>X</Keycap> zoom</p>
           <ul className="map-legend" aria-label="Legend">
-          <li><Helmet suit={PLAYER_SUIT} saved /> You</li>
-          <li><Helmet suit={crewSuit(0)} saved /> Crew aboard</li>
+          <li><LegendIcon draw={(c) => drawPlayerMarker(c, 14, 13, 6, 'right', 0, false)} /> You (arrow: facing)</li>
+          <li><LegendIcon draw={(c) => drawPodMarker(c, 13, 13, 10, false, 0, false)} /> Escape pod</li>
+          <li><LegendIcon draw={(c) => drawCrewMarker(c, 13, 14, 7, crewSuit(0), 'aboard')} /> Crew aboard, can still be saved</li>
+          <li><LegendIcon draw={(c) => drawCrewMarker(c, 13, 14, 7, crewSuit(1), 'lost')} /> Crew out of reach</li>
+          <li><LegendIcon draw={(c) => drawCrewMarker(c, 12, 15, 7, crewSuit(2), 'rescued')} /> Rescued</li>
           <li><span className="legend-chip">2</span> Room entries from you</li>
-          <li><span className="legend-pod" /> Escape pod</li>
           <li><Icon name="check" className="legend-tick" /> Visited</li>
           <li><span className="legend-door" /> Doorway</li>
           </ul>
@@ -193,12 +221,12 @@ export function drawMapOverlay(ctx: CanvasRenderingContext2D, s: GameSession, f:
     ctx.restore();
   }
 
-  // Crew still aboard, at their real positions, in their suit colours.
-  const hr = Math.max(4.5, Math.min(9, k * 0.5));
+  // Crew at their real positions: aboard (suit colour), out of reach (struck through), rescued (ticked).
+  const hr = Math.max(5, Math.min(10, k * 0.55));
+  const status = crewStatus(s);
   m.logical.astronauts.forEach((a) => {
-    if (s.run.rescued & (1 << a.id)) return;
     const p = toChart(fr, g.astronauts[a.id]!);
-    drawHelmet(ctx, p.x, p.y, hr, crewSuit(a.id), 'rgba(10,20,22,0.55)');
+    drawCrewMarker(ctx, p.x, p.y, hr, crewSuit(a.id), status[a.id]!);
   });
 
   drawRoomLabels(ctx, m, fr);
@@ -229,12 +257,12 @@ export function drawMapOverlay(ctx: CanvasRenderingContext2D, s: GameSession, f:
   }
   ctx.stroke();
 
-  // You: the player's helmet with a sonar ping.
+  // The escape pod icon at the pod room's centre (never smaller than 13 px, whatever the zoom).
+  const pr = g.rooms[m.logical.pod]!;
+  drawPodMarker(ctx, X(pr.x + pr.w / 2), Y(pr.y + pr.h / 2) + Math.min(10, k * 0.4), Math.max(13, Math.min(22, k * 0.95)), s.podLost, t, !reducedMotion());
+  // You, drawn last so you are always on top.
   const p = toChart(fr, s.pos);
-  const ping = (t * 0.8) % 1;
-  ctx.strokeStyle = `rgba(255,199,102,${0.7 * (1 - ping)})`; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(p.x, p.y, hr * (1.3 + ping * 2.4), 0, Math.PI * 2); ctx.stroke();
-  drawHelmet(ctx, p.x, p.y, hr * 1.25, PLAYER_SUIT, CHART.orange);
+  drawPlayerMarker(ctx, p.x, p.y, Math.max(8, Math.min(13, k * 0.7)), s.facing, t, !reducedMotion());
 }
 
 /**
@@ -274,19 +302,24 @@ export function drawMiniOverlay(ctx: CanvasRenderingContext2D, s: GameSession, f
     const r = g.rooms[m.logical.pod]!;
     ctx.fillStyle = 'rgba(214,69,69,0.45)'; ctx.fillRect(X(r.x), Y(r.y), r.w * k, r.h * k);
   }
-  const cr = Math.max(2.2, Math.min(4, k * 0.4));
+  const cr = Math.max(3, Math.min(5, k * 0.45));
+  const status = crewStatus(s);
   m.logical.astronauts.forEach((a) => {
-    if (s.run.rescued & (1 << a.id)) return;
+    const st = status[a.id]!;
+    if (st === 'rescued') return;
     const p = toChart(fr, g.astronauts[a.id]!);
-    ctx.fillStyle = crewSuit(a.id).body; ctx.strokeStyle = '#0f1e20'; ctx.lineWidth = 1;
+    ctx.fillStyle = st === 'lost' ? '#6b7473' : crewSuit(a.id).body; ctx.strokeStyle = '#0f1e20'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.arc(p.x, p.y, cr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (st === 'lost') { ctx.strokeStyle = CHART.red; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(p.x - cr, p.y + cr); ctx.lineTo(p.x + cr, p.y - cr); ctx.stroke(); }
   });
+  const pr = g.rooms[m.logical.pod]!;
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  drawPodMarker(ctx, clamp(X(pr.x + pr.w / 2), 11, fr.w - 11), clamp(Y(pr.y + pr.h / 2), 11, fr.h - 11), 8, s.podLost, t, !reducedMotion());
   const p = toChart(fr, s.pos);
-  if (!reducedMotion()) {
-    const ping = (t * 0.9) % 1;
-    ctx.strokeStyle = `rgba(255,199,102,${0.8 * (1 - ping)})`; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(p.x, p.y, cr + 2 + ping * 7, 0, Math.PI * 2); ctx.stroke();
-  }
-  ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = CHART.orange; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(p.x, p.y, cr + 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  drawPlayerMarker(ctx, p.x, p.y, 5, s.facing, t, !reducedMotion());
+}
+
+/** A legend swatch drawn with the same function as the map marker it explains. */
+function LegendIcon({ draw }: { draw(ctx: CanvasRenderingContext2D): void }) {
+  return <ArtCanvas className="legend-icon" draw={(ctx) => draw(ctx)} />;
 }
