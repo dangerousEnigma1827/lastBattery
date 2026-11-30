@@ -1129,3 +1129,22 @@ input:focus-visible, summary:focus-visible, .text-link:focus-visible { outline: 
 .dec-drop .bad { color: #b3261e; }
 .room-tally { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 @media (max-width: 760px) { .dec-md { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Main menu: fluid vertical rhythm, so every element fits from 1080 down to 600 tall ---------- */
+@media (max-height: 800px) {
+  .menu-tag { margin: clamp(0.35em, 1.6vh, 1em) 0 clamp(0.4em, 1.8vh, 1.1em); line-height: 1.42; }
+  .menu-actions { margin: clamp(0.4em, 1.6vh, 1em) 0 clamp(0.3em, 1.2vh, 0.8em); gap: clamp(6px, 1.2vh, 10px); }
+  .menu-pair { gap: clamp(6px, 1.2vh, 10px); }
+  .diff legend { margin-bottom: 0.35em; }
+  .diff-text { margin-top: 0.3em; line-height: 1.38; }
+  .menu-dp { line-height: 1.38; }
+  .seed { margin-top: 0.1em; }
+  .seed-row { margin-top: 0.3em; }
+}
+/* Opening "Play a specific map" adds a row: the logo gives that height back instead of the page scrolling. */
+.menu-col:has(.seed[open]) .logo-battery { font-size: clamp(2.2rem, min(7vw, 8.4vh), 5.2rem); }
+.menu-col:has(.seed[open]) .logo-cell { margin-top: 0.25em; }
+@media (max-height: 660px) {
+  .menu-col:has(.seed[open]) .logo-battery { font-size: clamp(2rem, 6.6vh, 3.4rem); }
+  .menu-col:has(.seed[open]) .logo-cell { margin-top: 0.15em; padding: 3px; }
+}
