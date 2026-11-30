@@ -221,25 +221,47 @@ export function DPSim({ trace, map, name, compact = false, label }: { trace: DPT
   );
 }
 
-/** The formulation, always visible, with this map's live numbers. */
+/** The formulation, with this map's live names and numbers: concept, notation, and what it means in plain words. */
 export function Formulation({ trace, map, name }: { trace: DPTrace; map: LogicalMap; name: (r: RoomId) => string }) {
+  const rows: [string, string, string][] = [
+    ['State', '(room, R)', "where you are, and the set R of crew you've rescued"],
+    ['Value', 'dp[room][R]', 'the least battery spent to reach that state'],
+    ['Start', `dp[${name(map.start)}][∅] = 0`, `you begin in the ${name(map.start)} with nobody rescued; every other state starts at ∞`],
+    ['Move', '(u, R) → (v, R)', 'enter a connected room: +1 battery'],
+    ['Rescue', '(u, R) → (u, R ∪ {a})', 'rescue crew member a in the room you are in: +1 battery'],
+    ['Search', 'BFS', 'every action costs 1, so the first time a state is reached is its cheapest'],
+    ['Answer', `max |R| with dp[${name(map.pod)}][R] ≤ B`, 'the most crew you can be carrying when you reach the escape pod within your battery B'],
+  ];
+  return (
+    <div className="formula" aria-label="The Dynamic Programming formulation">
+      <dl className="f-table">
+        {rows.map(([k, code, say]) => (
+          <div key={k} className={`f-row${k === 'Answer' ? ' f-answer' : ''}`}><dt className="f-k">{k}</dt><dd className="f-code"><code>{k === 'Answer' ? <><span>{code.slice(0, code.indexOf(' dp'))}</span> <span>{code.slice(code.indexOf(' dp') + 1)}</span></> : code}</code></dd><dd className="f-say">{say}</dd></div>
+        ))}
+      </dl>
+      <p className="f-result" data-testid="f-result">
+        {trace.answer
+          ? <>For this ship, <b>B = {trace.budget}</b>: <b>{popcount(trace.answer.mask)} rescued</b> with <b>{trace.budget - trace.answer.value}</b> battery remaining.</>
+          : <>For this ship, B = {trace.budget}: the escape pod is out of reach.</>}
+      </p>
+      <p className="f-symbols"><span><code>∅</code> nobody rescued yet</span><span><code>∞</code> not reached yet</span><span><code>|R|</code> how many crew are in R</span><span><code>B</code> your battery</span></p>
+    </div>
+  );
+}
+
+/** Size of the problem for this map: secondary technical detail, computed, never hardcoded. */
+export function Complexity({ map, reached }: { map: LogicalMap; reached?: number }) {
   const V = map.rooms.length, K = map.astronauts.length;
   const perRoom = map.rooms.map((r) => map.astronauts.filter((a) => a.room === r.id).length);
   const counted = perRoom.reduce((p, c) => p * (c + 1), 1) * V;
   const named = V * 2 ** K;
+  const fmt = (n: number) => n.toLocaleString('en-US');
   return (
-    <div className="formula" aria-label="The Dynamic Programming formulation">
-      <div className="f-row"><span className="f-k">State</span><code>(room, R)</code><span className="f-say">where you are, and the set R of crew you've rescued</span></div>
-      <div className="f-row"><span className="f-k">Value</span><code>dp[room][R]</code><span className="f-say">least battery spent to reach that state</span></div>
-      <div className="f-row"><span className="f-k">Start</span><code>dp[{name(map.start)}][∅] = 0</code><span className="f-say">every other state starts at ∞</span></div>
-      <div className="f-row"><span className="f-k">Move</span><code>(u, R) → (v, R)</code><span className="f-say">walk into a corridor-connected room: +1</span></div>
-      <div className="f-row"><span className="f-k">Rescue</span><code>(u, R) → (u, R ∪ {'{a}'})</code><span className="f-say">rescue crew member a in room u: +1</span></div>
-      <div className="f-row"><span className="f-k">Search</span><code>BFS</code><span className="f-say">every step costs 1, so the first time a state is reached is its cheapest</span></div>
-      <div className="f-row f-answer"><span className="f-k">Answer</span><code>max |R| with dp[{name(map.pod)}][R] ≤ B</code><span className="f-say">{trace.answer ? `here B = ${trace.budget}: ${popcount(trace.answer.mask)} rescued, ${trace.budget - trace.answer.value} left (ties: most battery left)` : 'the pod is out of reach'}</span></div>
-      <p className="f-size">
-        States: at most V × 2<sup>K</sup> = {V} × 2<sup>{K}</sup> = {named.toLocaleString('en-US')} with crew named; crew in one room are interchangeable, so counting them per room
-        gives V × ∏(cᵣ + 1) = {counted.toLocaleString('en-US')}; the search reached <b>{trace.order.length.toLocaleString('en-US')}</b>. Time O(V × 2<sup>K</sup> × (degree + 1)).
-      </p>
+    <div className="f-size" aria-label="Technical detail: how big the problem is">
+      <span className="f-size-h">Technical detail</span>
+      <span>Maximum states with every crew member named: <code>V × 2<sup>K</sup></code> = {V} × 2<sup>{K}</sup> = <b data-testid="states-named">{fmt(named)}</b></span>
+      <span>Crew in the same room are interchangeable, so counting them per room: <code>V × ∏(cᵣ + 1)</code> = <b data-testid="states-counted">{fmt(counted)}</b>{reached !== undefined && <> (the search reached <b>{fmt(reached)}</b>)</>}</span>
+      <span>Time: <code>O(V × 2<sup>K</sup> × (degree + 1))</code></span>
     </div>
   );
 }
