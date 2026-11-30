@@ -94,7 +94,7 @@ describe('screens', () => {
     expect(testid(won, 'end-rescued')).toBe(`4 / ${base.total}`);
     expect(testid(won, 'end-used')).toBe(String(base.maxBattery - 2));
     expect(testid(won, 'end-left')).toBe('2');
-    expect(testid(won, 'end-best')).toBe('Best possible on this map: 6 rescued with 0 battery left.');
+    expect(testid(won, 'end-best')).toBe('Maximum achievable (DP): 6 rescued with 0 battery left.');
 
     const best = renderToStaticMarkup(<EndScreen outcome="victory" stats={{ hud: h, bestRescued: 4, bestRemaining: 2 }} onRestart={noop} onNewGame={noop} onMainMenu={noop} />);
     expect(text(best)).toContain('Optimal!');

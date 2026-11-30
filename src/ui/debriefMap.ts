@@ -1,4 +1,4 @@
-// Debrief overlay on the ship plan: both routes, their walkers, and who rescued whom by time t.
+// DP Analysis overlay on the ship plan: both routes, where they split, their walkers, and who rescued whom by time t.
 
 import type { GeneratedMap } from '../gen/generate';
 import type { Point } from '../gen/geometry';
@@ -16,6 +16,8 @@ export interface DebriefRoutes {
   /** Astronaut rescued at each step of each route (null when the step isn't a rescue). */
   readonly youRescues: readonly (number | null)[];
   readonly bestRescues: readonly (number | null)[];
+  /** First step where the routes differ (null: never); marked on the plan where your route turned away. */
+  readonly split?: number | null;
 }
 
 function polyline(ctx: Ctx, fr: ChartFrame, pts: readonly Point[], off: number): void {
@@ -91,7 +93,19 @@ export function drawDebriefOverlay(ctx: Ctx, m: GeneratedMap, fr: ChartFrame, r:
 
   drawRoomLabels(ctx, m, fr);
 
-  // The walkers: you (your helmet in an orange ring) and the best route (a teal diamond), each tagged.
+  // Where the routes split: a hazard-striped ring at the point your route left the optimal one.
+  if (r.split) {
+    const sp = toChart(fr, positionAt(r.you, r.split - 1, m.geometry.spawn));
+    const R = Math.max(10, Math.min(18, k * 1.1));
+    ctx.fillStyle = 'rgba(8,16,18,0.75)'; ctx.beginPath(); ctx.arc(sp.x, sp.y, R + 3, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#e3a72f'; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#ffe2a6'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(sp.x, sp.y + R * 0.45); ctx.lineTo(sp.x, sp.y); ctx.lineTo(sp.x - R * 0.4, sp.y - R * 0.45); ctx.moveTo(sp.x, sp.y); ctx.lineTo(sp.x + R * 0.4, sp.y - R * 0.45); ctx.stroke();
+    tag(ctx, sp.x, sp.y + R + 22, `SPLIT · step ${r.split}`, '#8a5c0c', Math.max(10, Math.min(13, k * 0.75)));
+  }
+
+  // The walkers: you (your helmet in an orange ring) and the optimal route (a teal diamond), each tagged.
   const start = m.geometry.spawn;
   const bp = toChart(fr, positionAt(r.best, t, start)), yp = toChart(fr, positionAt(r.you, t, start));
   const tagSize = Math.max(11, Math.min(14, k * 0.8));
@@ -108,7 +122,7 @@ export function drawDebriefOverlay(ctx: Ctx, m: GeneratedMap, fr: ChartFrame, r:
   void time;
   const close = Math.hypot(bp.x - yp.x, bp.y - yp.y) < tagSize * 4;
   tag(ctx, yp.x - off - (close ? tagSize * 1.7 : 0), yp.y - off - W * 1.3, 'YOU', YOU, tagSize);
-  tag(ctx, bx + (close ? tagSize * 1.7 : 0), by - W * 1.3, 'BEST', '#1f7a6f', tagSize);
+  tag(ctx, bx + (close ? tagSize * 1.7 : 0), by - W * 1.3, 'DP', '#1f7a6f', tagSize);
   // Step badge (top-right of the plan).
   const label = `Step ${Math.floor(t)} / ${Math.max(r.you.length, r.best.length)}`;
   ctx.font = `400 ${Math.round(tagSize * 1.15)}px "Lilita One", sans-serif`;

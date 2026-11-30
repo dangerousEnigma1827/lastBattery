@@ -130,7 +130,7 @@ export function Arrow({ dir }: { dir: Dir }) {
   );
 }
 
-export type IconName = 'door' | 'corridor' | 'rescue' | 'pod' | 'bolt' | 'warning' | 'check' | 'star' | 'battery' | 'sound' | 'muted';
+export type IconName = 'door' | 'corridor' | 'rescue' | 'pod' | 'bolt' | 'warning' | 'check' | 'star' | 'battery' | 'sound' | 'muted' | 'restart' | 'play' | 'pause' | 'prev' | 'next' | 'first' | 'route' | 'chart' | 'split';
 
 /** A small, consistent icon set: 24-unit grid, 2-unit strokes, rounded joins. */
 export function Icon({ name, className }: { name: IconName; className?: string }) {
@@ -147,6 +147,16 @@ export function Icon({ name, className }: { name: IconName; className?: string }
     battery: <><rect {...p} x="2.5" y="7" width="17" height="10" rx="1.5" /><path {...p} d="M21.5 10.5v3" /></>,
     sound: <><path {...p} d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path {...p} d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.4a8 8 0 0 1 0 11.2" /></>,
     muted: <><path {...p} d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path {...p} d="M16 9.5l5 5M21 9.5l-5 5" /></>,
+    // Circular arrow: three-quarter ring with its arrowhead at the top (restart / replay from the start).
+    restart: <><path {...p} d="M19.6 13.4A7.8 7.8 0 1 1 16.6 5.6" /><path {...p} d="M17.4 2.2l-.5 3.7-3.7-.4" /></>,
+    play: <path d="M7.5 4.6v14.8L19.6 12z" fill="currentColor" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />,
+    pause: <><rect x="6" y="4.8" width="4.2" height="14.4" rx="1.1" fill="currentColor" /><rect x="13.8" y="4.8" width="4.2" height="14.4" rx="1.1" fill="currentColor" /></>,
+    prev: <><path d="M16.8 5.2v13.6L7.2 12z" fill="currentColor" stroke="currentColor" strokeWidth={1.2} strokeLinejoin="round" /></>,
+    next: <><path d="M7.2 5.2v13.6L16.8 12z" fill="currentColor" stroke="currentColor" strokeWidth={1.2} strokeLinejoin="round" /></>,
+    first: <><path {...p} d="M5.5 5v14" /><path d="M18.5 5.2v13.6L8.8 12z" fill="currentColor" stroke="currentColor" strokeWidth={1.2} strokeLinejoin="round" /></>,
+    route: <><circle {...p} cx="5.5" cy="18.5" r="2.3" /><circle {...p} cx="18.5" cy="5.5" r="2.3" /><path {...p} d="M7.8 18.5H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.2" /></>,
+    chart: <><path {...p} d="M3.5 3.5v17h17" /><path {...p} d="M7 15l4-5 3.5 3L20 6.5" /></>,
+    split: <><path {...p} d="M12 21v-7M12 14 6 6.5M12 14l6-7.5" /><path {...p} d="M6 10.5V6.5h4M18 10.5V6.5h-4" /></>,
   };
   return <svg className={`icon ${className ?? ''}`} viewBox="0 0 24 24" aria-hidden="true">{body[name]}</svg>;
 }

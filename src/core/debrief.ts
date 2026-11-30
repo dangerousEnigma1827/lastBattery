@@ -94,8 +94,10 @@ export interface Debrief {
   readonly podLostAt: number | null;
   /** Rooms with crew: how many each route rescued there. */
   readonly rooms: readonly RoomTally[];
-  /** States the DP compared to find the best route (for the explanation). */
+  /** States the DP compared to find the optimal route (for the explanation). */
   readonly statesCompared: number;
+  /** First step where your route did something different from the displayed optimal route (null: never). */
+  readonly divergedAt: number | null;
 }
 
 function summarise(map: LogicalMap, steps: readonly RunStep[]): RouteSummary {
@@ -115,6 +117,20 @@ function summarise(map: LogicalMap, steps: readonly RunStep[]): RouteSummary {
 
 const roomOfAction = (map: LogicalMap, a: Action, before: RunState): RoomId =>
   a.kind === 'enter' ? a.to : a.kind === 'rescue' ? map.astronauts[a.astronaut]!.room : before.room;
+
+/** Same move in game terms: entering the same room, rescuing in the same room (crew there are interchangeable), or launching. */
+const sameMove = (map: LogicalMap, a: Action, b: Action): boolean =>
+  a.kind === b.kind && (a.kind === 'enter' ? a.to === (b as typeof a).to : a.kind === 'rescue' ? map.astronauts[a.astronaut]!.room === map.astronauts[(b as typeof a).astronaut]!.room : true);
+
+/** First step (1-based) where the two routes differ; null if one is a prefix of the other's same moves and both end together. */
+export function firstDivergence(map: LogicalMap, you: readonly RunStep[], best: readonly RunStep[]): number | null {
+  const n = Math.max(you.length, best.length);
+  for (let i = 1; i < n; i++) {
+    const a = you[i]?.action ?? null, b = best[i]?.action ?? null;
+    if (!a || !b || !sameMove(map, a, b)) return i;
+  }
+  return null;
+}
 
 /** Full comparison of the player's run with the solver's optimal route. */
 export function debrief(map: LogicalMap, solution: OptimalSolution, playerActions: readonly Action[]): Debrief {
@@ -143,7 +159,7 @@ export function debrief(map: LogicalMap, solution: OptimalSolution, playerAction
   const bestIn = savedIn(solution.finalState.rescued);
   const rooms = [...crewIn.entries()].sort((a, b) => a[0] - b[0])
     .map(([room, crew]) => ({ room, crew, you: youIn.get(room) ?? 0, best: bestIn.get(room) ?? 0 }));
-  return { you, best, stars, optimal, costly, podLostAt, rooms, statesCompared: solution.statesReached };
+  return { you, best, stars, optimal, costly, podLostAt, rooms, statesCompared: solution.statesReached, divergedAt: firstDivergence(map, you.steps, best.steps) };
 }
 
 /** A plain-language finding; `step` links it to a moment in the replay (null = the whole run). */
@@ -155,16 +171,16 @@ export function insights(d: Debrief, name: (room: RoomId) => string): Insight[] 
   const say = (text: string, kind: Insight['kind'], step: number | null = null) => out.push({ text, step, kind });
   const crew = (n: number) => `${n} ${n === 1 ? 'astronaut' : 'astronauts'}`;
   const you = d.you, best = d.best;
-  if (d.optimal) say(`You matched the best possible result: ${crew(you.rescued)} rescued with ${you.remaining} battery left.`, 'summary');
-  else if (you.escaped) say(`You escaped with ${crew(you.rescued)}; the best possible on this map is ${crew(best.rescued)} with ${best.remaining} battery left.`, 'summary');
-  else say(`You rescued ${crew(you.rescued)} but didn't reach the escape pod; the best possible on this map is ${crew(best.rescued)}.`, 'summary');
+  if (d.optimal) say(`You matched the optimal result: ${crew(you.rescued)} rescued with ${you.remaining} battery left.`, 'summary');
+  else if (you.escaped) say(`You escaped with ${crew(you.rescued)}; the maximum achievable on this map is ${crew(best.rescued)} with ${best.remaining} battery left.`, 'summary');
+  else say(`You rescued ${crew(you.rescued)} but didn't reach the escape pod; the maximum achievable on this map is ${crew(best.rescued)}.`, 'summary');
 
   // The decisions that lowered what was still achievable (exact, from the DP at each step).
   for (const c of d.costly.slice(0, 3)) {
     const what = c.action.kind === 'enter' ? `Entering ${name(c.room)}` : c.action.kind === 'rescue' ? `Rescuing in ${name(c.room)}` : 'Launching';
     if (c.after === null) say(`${what} (step ${c.index}) put the escape pod out of reach.`, 'costly', c.index);
     else if (c.action.kind === 'activatePod') { const n = c.before - c.after; say(`You launched while ${n} more ${n === 1 ? 'astronaut' : 'astronauts'} could still have been saved.`, 'costly', c.index); }
-    else say(`${what} (step ${c.index}) lowered the best you could still reach from ${c.before} to ${c.after} rescued.`, 'costly', c.index);
+    else say(`${what} (step ${c.index}) lowered the maximum achievable from ${c.before} to ${c.after} ${c.after === 1 ? 'rescue' : 'rescues'}.`, 'costly', c.index);
   }
   if (d.costly.length > 3) say(`${d.costly.length - 3} more ${d.costly.length - 3 === 1 ? 'decision' : 'decisions'} lowered it further.`, 'costly', d.costly[3]!.index);
 
@@ -172,10 +188,10 @@ export function insights(d: Debrief, name: (room: RoomId) => string): Insight[] 
   const skipped = d.rooms.filter((r) => r.best > r.you).sort((a, b) => b.best - b.you - (a.best - a.you));
   if (!d.optimal && skipped.length) {
     const r = skipped[0]!;
-    say(`The best route rescued ${r.best} in ${name(r.room)}${r.you ? `, you rescued ${r.you}` : ', where you rescued nobody'}.`, 'rooms');
+    say(`The optimal route (DP) rescued ${r.best} in ${name(r.room)}${r.you ? `, you rescued ${r.you}` : ', where you rescued nobody'}.`, 'rooms');
   }
   if (you.revisits > best.revisits) {
-    say(`You re-entered rooms ${you.revisits} ${you.revisits === 1 ? 'time' : 'times'} (the best route: ${best.revisits}); each re-entry costs 1.`, 'revisits');
+    say(`You re-entered rooms ${you.revisits} ${you.revisits === 1 ? 'time' : 'times'} (the optimal route: ${best.revisits}); each re-entry costs 1.`, 'revisits');
   }
   say(`To find the optimal route, the DP solver compared ${d.statesCompared.toLocaleString('en-US')} possible situations (room and rescues so far).`, 'dp');
   return out;

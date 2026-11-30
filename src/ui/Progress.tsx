@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { RunStep } from '../core/debrief';
 
-/** Route colours: your route is solid orange, the best route dashed teal (validated as a pair). */
+/** Route colours: your route is solid orange, the optimal route (DP) dashed teal (validated as a pair). */
 export const YOU = '#e2701d';
 export const BEST = '#2a9d8f';
 const GRID = 'rgba(143,181,171,0.18)', DROP = '#ff6b5b';
@@ -60,7 +60,7 @@ const LaneChart = memo(function LaneChart({ lane, N, W, onSeek }: { lane: Lane; 
 
 /**
  * Battery, rescues and "most still achievable", one lane each, on one step axis: your run (solid)
- * against the best route (dashed), with the exact steps where the achievable result dropped.
+ * against the optimal route (DP, dashed), with the exact steps where the achievable result dropped.
  */
 export function Progress({ you, best, t, onSeek, battery }: { you: readonly RunStep[]; best: readonly RunStep[]; t: number; onSeek(k: number): void; battery: number }) {
   const [ref, W] = useWidth<HTMLDivElement>();
@@ -85,7 +85,7 @@ export function Progress({ you, best, t, onSeek, battery }: { you: readonly RunS
           <div className="lane-head" style={{ width: labelW }}>
             <span className="lane-title">{l.title}</span>
             <span className="lane-hint">{l.hint}</span>
-            <span className="lane-vals"><span className="lv you"><i />You <b>{cur(l, 'you')}</b></span><span className="lv best"><i />Best <b>{cur(l, 'best')}</b></span></span>
+            <span className="lane-vals"><span className="lv you"><i />You <b>{cur(l, 'you')}</b></span><span className="lv best"><i />Optimal (DP) <b>{cur(l, 'best')}</b></span></span>
           </div>
           <div className="lane-chart">
             <LaneChart lane={l} N={N} W={chartW} onSeek={onSeek} />
@@ -94,7 +94,7 @@ export function Progress({ you, best, t, onSeek, battery }: { you: readonly RunS
         </div>
       ))}
       <div className="lane-axis" style={{ marginLeft: labelW + 12, width: chartW }}><span>step 0</span><span>step {N}</span></div>
-      <p className="sr-only" aria-live="polite">Step {k}: you have {at(you).state.battery} battery and {at(you).state.rescues} rescued; best route {at(best).state.battery} battery and {at(best).state.rescues} rescued.</p>
+      <p className="sr-only" aria-live="polite">Step {k}: you have {at(you).state.battery} battery and {at(you).state.rescues} rescued; optimal route (DP) {at(best).state.battery} battery and {at(best).state.rescues} rescued.</p>
     </div>
   );
 }

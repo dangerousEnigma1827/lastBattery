@@ -9,7 +9,7 @@ import { Hud } from './Hud';
 import { ConfirmDialog, EndScreen, Instructions, MainMenu, PauseMenu } from './screens';
 import { Airlock, ShipBackdrop } from './art';
 import { ShipMap } from './ShipMap';
-import { Debrief, DebriefBoundary } from './Debrief';
+import { DPAnalysis, DPAnalysisBoundary } from './DPAnalysis';
 import { ShipsComputer } from './Computer';
 import { Briefing } from './Briefing';
 import { SoundSettings } from './SoundSettings';
@@ -155,8 +155,8 @@ export function App() {
         />
       )}
       {scr.name === 'debrief' && session && (
-        <DebriefBoundary onBack={() => dispatch({ type: 'BACK' })}>
-        <Debrief
+        <DPAnalysisBoundary onBack={() => dispatch({ type: 'BACK' })}>
+        <DPAnalysis
           session={session}
           onBack={() => dispatch({ type: 'BACK' })}
           onRestart={() => dispatch({ type: 'RESTART' })}
@@ -164,7 +164,7 @@ export function App() {
           onMainMenu={() => dispatch({ type: 'MAIN_MENU' })}
           onComputer={() => dispatch({ type: 'OPEN_COMPUTER' })}
         />
-        </DebriefBoundary>
+        </DPAnalysisBoundary>
       )}
     </div>
   );

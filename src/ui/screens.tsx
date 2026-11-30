@@ -373,7 +373,7 @@ function EndArt({ won }: { won: boolean }) {
   );
 }
 
-/** Seconds the result screen shows before the debrief opens by itself. */
+/** Seconds the result screen shows before the DP Analysis opens by itself. */
 export const AUTO_DEBRIEF_SECONDS = 4;
 
 export function EndScreen(props: {
@@ -395,37 +395,43 @@ export function EndScreen(props: {
   return (
     <div className={`screen dim end ${won ? 'won' : 'lost'}`} ref={ref} role="dialog" aria-modal="true" aria-labelledby="end-title">
       <Plate className="end-plate" title={<span id="end-title">{won ? 'You escaped!' : 'Battery depleted'}</span>}>
-        <EndArt won={won} />
-        <p className="end-lead">
-          {won ? `The pod launched with ${h.rescued} of ${h.total} astronauts beamed aboard.`
-            : `Your pack ran dry with the escape pod out of reach. ${h.rescued ? `The ${h.rescued} you beamed out are safe.` : 'Nobody was beamed out.'}`}
-        </p>
-        <div className="end-crew" aria-label={`${h.rescued} of ${h.total} rescued`}>
-          {h.crew.map((saved, id) => <Helmet key={id} suit={crewSuit(id)} saved={saved} />)}
-        </div>
-        <dl className="end-stats" data-testid="end-stats">
-          <div><dt>Rescued</dt><dd data-testid="end-rescued">{h.rescued} / {h.total}</dd></div>
-          <div><dt>Battery used</dt><dd data-testid="end-used">{h.maxBattery - h.battery}</dd></div>
-          <div><dt>Battery left</dt><dd data-testid="end-left">{h.battery}</dd></div>
-          <div><dt>Rooms entered</dt><dd>{h.transitions}</dd></div>
-        </dl>
-        <div className={`end-best${optimal ? ' optimal' : ''}`}>
-          {optimal && <span className="stamp" aria-hidden="true"><Icon name="star" />Optimal</span>}
-          <p data-testid="end-best">
-            {optimal ? 'Optimal! That is the best possible result on this map.'
-              : `Best possible on this map: ${bestRescued} rescued with ${bestRemaining} battery left.`}
-          </p>
+        <div className="end-grid">
+          <div className="end-visual">
+            <EndArt won={won} />
+            <div className="end-crew" aria-label={`${h.rescued} of ${h.total} rescued`}>
+              {h.crew.map((saved, id) => <Helmet key={id} suit={crewSuit(id)} saved={saved} />)}
+            </div>
+          </div>
+          <div className="end-info">
+            <p className="end-lead">
+              {won ? `The pod launched with ${h.rescued} of ${h.total} astronauts beamed aboard.`
+                : `Your pack ran dry with the escape pod out of reach. ${h.rescued ? `The ${h.rescued} you beamed out are safe.` : 'Nobody was beamed out.'}`}
+            </p>
+            <dl className="end-stats" data-testid="end-stats">
+              <div><dt>Rescued</dt><dd data-testid="end-rescued">{h.rescued} / {h.total}</dd></div>
+              <div><dt>Battery used</dt><dd data-testid="end-used">{h.maxBattery - h.battery}</dd></div>
+              <div><dt>Battery left</dt><dd data-testid="end-left">{h.battery}</dd></div>
+              <div><dt>Rooms entered</dt><dd>{h.transitions}</dd></div>
+            </dl>
+            <div className={`end-best${optimal ? ' optimal' : ''}`}>
+              {optimal && <span className="stamp" aria-hidden="true"><Icon name="star" />Optimal</span>}
+              <p data-testid="end-best">
+                {optimal ? 'Optimal! You matched the best possible result on this map.'
+                  : `Maximum achievable (DP): ${bestRescued} rescued with ${bestRemaining} battery left.`}
+              </p>
+            </div>
+          </div>
         </div>
         {props.onDebrief && (
           <button className={`debrief-cta${auto ? ' counting' : ''}`} data-autofocus onClick={auto ? props.onAutoDebrief : props.onDebrief}
             style={auto ? ({ '--auto': `${AUTO_DEBRIEF_SECONDS}s` } as React.CSSProperties) : undefined}>
-            <span className="cta-title"><Icon name="bolt" />Debrief{auto && <span className="cta-count" aria-live="polite">opens in {Math.max(0, left)} s</span>}</span>
-            <span className="cta-text">The ship's computer replays your route against the best one and shows which decisions cost you.</span>
+            <span className="cta-title"><Icon name="bolt" /><span className="t-long">Dynamic Programming Analysis</span><span className="t-short" aria-hidden="true">DP Analysis</span>{auto && <span className="cta-count" aria-live="polite">opens in {Math.max(0, left)} s</span>}</span>
+            <span className="cta-text">Your Route against the Optimal Route (DP), and the decisions the DP solver found costly.</span>
             {auto && <span className="cta-bar" aria-hidden="true" />}
           </button>
         )}
         <div className="end-actions">
-          <Btn kind="primary" data-autofocus={!props.onDebrief || undefined} onClick={props.onRestart}>Retry this map</Btn>
+          <Btn kind="primary" data-autofocus={!props.onDebrief || undefined} onClick={props.onRestart} title="Retry this map from the start"><Icon name="restart" />Retry this map</Btn>
           <Btn onClick={props.onNewGame}>New map</Btn>
           <Btn onClick={props.onMainMenu}>Main menu</Btn>
         </div>

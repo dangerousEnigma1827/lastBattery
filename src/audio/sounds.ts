@@ -163,7 +163,7 @@ export const SOUNDS = {
     for (const [i, n] of [-3, 0, 4].entries()) tone(ctx, out, t, { f: NOTE(n - 12), type: 'sine', dur: 3, gain: 0.05, at: 1.0 + i * 0.25, attack: 0.4 }); // A minor, slow
     return 4.55; // last note: 1.0 + 2 x 0.25 + 3
   } },
-  // The ship's computer starts the debrief: a quick boot arpeggio.
+  // The DP Analysis opens: a quick boot arpeggio.
   debriefOpen: { bus: 'sfx', play(ctx, out, t) {
     for (const [i, n] of [0, 7, 12, 4, 11, 16, 7, 19].entries()) tone(ctx, out, t, { f: NOTE(n + 12), type: 'square', dur: 0.07, gain: 0.025, at: i * 0.045, attack: 0.002 });
     tone(ctx, out, t, { f: NOTE(24), type: 'sine', dur: 0.5, gain: 0.04, at: 0.4 });

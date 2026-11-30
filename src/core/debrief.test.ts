@@ -114,7 +114,7 @@ describe('insights: every sentence comes from the numbers', () => {
   it('the optimum: 3 rescued, 0 left (2 entries + 3 rescues)', () => {
     expect([sol.rescued, sol.remaining]).toEqual([3, 0]);
     const t = insights(debrief(m, sol, sol.actions), name).map((i) => i.text);
-    expect(t[0]).toBe('You matched the best possible result: 3 astronauts rescued with 0 battery left.');
+    expect(t[0]).toBe('You matched the optimal result: 3 astronauts rescued with 0 battery left.');
     expect(t[t.length - 1]).toMatch(/compared \d+ possible situations/);
   });
 
@@ -125,17 +125,30 @@ describe('insights: every sentence comes from the numbers', () => {
     expect(d.costly.map((c) => [c.index, c.before, c.after])).toEqual([[1, 3, 2]]);
     const t = insights(d, name).map((i) => i.text);
     expect(insights(d, name)[1]!.step).toBe(1); // the costly insight links to its step
-    expect(t[0]).toBe('You escaped with 2 astronauts; the best possible on this map is 3 astronauts with 0 battery left.');
-    expect(t[1]).toBe('Entering Medbay (step 1) lowered the best you could still reach from 3 to 2 rescued.');
-    expect(t[2]).toBe('The best route rescued 1 in Cryo Bay, where you rescued nobody.');
+    expect(t[0]).toBe('You escaped with 2 astronauts; the maximum achievable on this map is 3 astronauts with 0 battery left.');
+    expect(t[1]).toBe('Entering Medbay (step 1) lowered the maximum achievable from 3 to 2 rescues.');
+    expect(t[2]).toBe('The optimal route (DP) rescued 1 in Cryo Bay, where you rescued nobody.');
+  });
+
+  it('finds where the routes split; swapping interchangeable crew in one room is not a split', () => {
+    expect(debrief(m, sol, sol.actions).divergedAt).toBeNull();
+    // The optimum rescues in Cryo Bay first; entering Medbay first splits at step 1.
+    expect(sol.actions[0]).toEqual({ kind: 'rescue', astronaut: 2 });
+    expect(debrief(m, sol, [{ kind: 'enter', to: 1 }]).divergedAt).toBe(1);
+    // Same moves with the two Medbay crew rescued in the other order: no split.
+    const swapped = sol.actions.map((a) => (a.kind === 'rescue' && a.astronaut !== 2 ? { kind: 'rescue' as const, astronaut: 1 - a.astronaut } : a));
+    expect(swapped).not.toEqual(sol.actions);
+    expect(debrief(m, sol, swapped).divergedAt).toBeNull();
+    // Stopping early is a split at the first step you didn't take.
+    expect(debrief(m, sol, sol.actions.slice(0, 2)).divergedAt).toBe(3);
   });
 
   it('launching early and losing the pod are reported as such', () => {
     const early: Action[] = [{ kind: 'enter', to: 1 }, { kind: 'enter', to: 2 }, { kind: 'activatePod' }];
     const te = insights(debrief(m, sol, early), name).map((i) => i.text);
-    expect(te).toContain('Entering Medbay (step 1) lowered the best you could still reach from 3 to 2 rescued.');
+    expect(te).toContain('Entering Medbay (step 1) lowered the maximum achievable from 3 to 2 rescues.');
     // Entering the pod room first leaves battery for only one more round trip: two separate drops.
-    expect(te).toContain('Entering Escape Pod (step 2) lowered the best you could still reach from 2 to 1 rescued.');
+    expect(te).toContain('Entering Escape Pod (step 2) lowered the maximum achievable from 2 to 1 rescue.');
     expect(te).toContain('You launched while 1 more astronaut could still have been saved.');
     // Rescue in Cryo (4 left), then pace Medbay <-> Cryo: back in Cryo with 0 battery, the pod (2 away) is lost.
     const lost: Action[] = [{ kind: 'rescue', astronaut: 2 }, { kind: 'enter', to: 1 }, { kind: 'enter', to: 0 }, { kind: 'enter', to: 1 }, { kind: 'enter', to: 0 }];
@@ -143,6 +156,6 @@ describe('insights: every sentence comes from the numbers', () => {
     expect(dl.podLostAt).toBe(5);
     const tl = insights(dl, name).map((i) => i.text);
     expect(tl).toContain('Entering Cryo Bay (step 5) put the escape pod out of reach.');
-    expect(tl[0]).toBe("You rescued 1 astronaut but didn't reach the escape pod; the best possible on this map is 3 astronauts.");
+    expect(tl[0]).toBe("You rescued 1 astronaut but didn't reach the escape pod; the maximum achievable on this map is 3 astronauts.");
   });
 });

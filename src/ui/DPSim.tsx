@@ -19,7 +19,7 @@ const PHASE_TEXT: Record<SimPhase, (t: DPTrace, n: (r: RoomId) => string, wave: 
   fill: (_t, _n, w) => `Wave ${w}: filling every state that costs ${w} battery, each one move or one rescue from a state of wave ${Math.max(0, w - 1)}.`,
   pod: (t, n) => `The ${n(t.exp.map.pod)} column: every rescued set R that can reach the pod, and its cost dp[pod][R]. Budget B = ${t.budget}.`,
   answer: (t) => t.answer ? `Answer: the largest R with dp[pod][R] ≤ ${t.budget} rescues ${popcount(t.answer.mask)} (cost ${t.answer.value}, ${t.budget - t.answer.value} battery left).` : 'No state at the pod fits the budget: the pod is out of reach.',
-  path: () => 'Tracing back through the parent of each state gives one best route, step by step.',
+  path: () => 'Tracing back through the parent of each state gives one optimal route, step by step.',
   done: (t) => t.answer ? `One optimal route: ${t.path.length - 1} actions to rescue ${popcount(t.answer.mask)}. Other optimal routes may tie; the solver keeps the first it found.` : 'Nothing fits the budget from here.',
 };
 
@@ -100,7 +100,7 @@ export function DPSim({ trace, map, name, compact = false, label }: { trace: DPT
 
   return (
     <div className={`dpsim${compact ? ' compact' : ''}`}>
-      <p className="sim-caption" aria-live="polite"><span className={`sim-phase ${phase}`}>{phase === 'done' ? 'Done' : phase === 'fill' ? `Wave ${wave}` : phase === 'start' ? 'Start' : phase === 'pod' ? 'Pod column' : phase === 'answer' ? 'Answer' : 'Best route'}</span>{PHASE_TEXT[phase](trace, name, wave)}</p>
+      <p className="sim-caption" aria-live="polite"><span className={`sim-phase ${phase}`}>{phase === 'done' ? 'Done' : phase === 'fill' ? `Wave ${wave}` : phase === 'start' ? 'Start' : phase === 'pod' ? 'Pod column' : phase === 'answer' ? 'Answer' : 'Optimal route'}</span>{PHASE_TEXT[phase](trace, name, wave)}</p>
       <div className="sim-body">
         <div className="sim-grid" tabIndex={0} role="grid" aria-label={label} aria-describedby={undefined} onKeyDown={onKey} onMouseMove={pick} onMouseLeave={() => setSel(null)}>
           <ArtCanvas

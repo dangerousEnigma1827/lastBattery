@@ -9,7 +9,7 @@ import { DIFFICULTIES } from '../gen/difficulty';
 import { generateMap, type GeneratedMap } from '../gen/generate';
 import { cellOf } from '../gen/geometry';
 import { routeLegs } from '../gen/paths';
-import { Debrief } from './Debrief';
+import { DPAnalysis, type Section } from './DPAnalysis';
 import { positionAt, trailLegs, walkedBy } from './replay';
 
 /** Plays an action list in a real session (walking its route), as a player would. */
@@ -57,41 +57,67 @@ describe('replay model', () => {
   });
 });
 
-describe('debrief screen shows exactly the analysis', () => {
-  const noop = () => {};
-  it('scoreboard, stars and findings come from debrief() for real played runs', () => {
+const SECTIONS: Section[] = ['outcome', 'routes', 'decisions', 'dp', 'progress'];
+/** Every section of the analysis, rendered as it opens (sections mount on first visit). */
+const renderAll = (s: GameSession) => SECTIONS.map((sec) =>
+  renderToStaticMarkup(<DPAnalysis session={s} onBack={noop} onRestart={noop} onNewGame={noop} onMainMenu={noop} initialSection={sec} />)).join('');
+const noop = () => {};
+
+describe('Dynamic Programming Analysis shows exactly the analysis', () => {
+  it('outcome, decisions and the DP come from debrief() for real played runs', () => {
     for (const m of maps.slice(0, 6)) {
       const s = play(m);
       const d = debrief(m.logical, m.solution, s.actions);
-      const html = renderToStaticMarkup(<Debrief session={s} onBack={noop} onRestart={noop} onNewGame={noop} onMainMenu={noop} />);
+      const html = renderAll(s);
+      expect(html).toContain('Dynamic Programming Analysis');
       expect(html).toContain(`data-testid="db-you-rescued">${d.you.rescued}<`);
       expect(html).toContain(`data-testid="db-best-rescued">${m.solution.rescued}<`);
       expect(html).toContain(`aria-label="${d.stars} of 3 stars"`);
-      expect((html.match(/class="icon star on"/g) ?? []).length).toBe(d.stars);
-      // Each costly decision gets a card with its real numbers and the DP's alternative.
-      for (const c of d.costly.slice(0, 4)) {
-        const e = explainDecision(m.logical, d.you.steps, c.index);
-        expect(html).toContain(`Show step ${c.index}`);
-        expect(html).toContain(`<dt>Most rescues achievable before</dt><dd>${e.achievableBefore}</dd>`);
+      // Every costly decision is listed with its real before/after numbers; the first is explained in detail.
+      for (const c of d.costly) {
+        const row = new RegExp(`data-testid="dec-${c.index}".*?</button>`).exec(html)![0];
+        expect(row).toContain(`Step ${c.index}`);
+        expect(row).toContain(`<b>${c.before}</b>`);
+        expect(row).toContain(c.after === null ? 'pod lost' : `<b class="bad">${c.after}</b>`);
+      }
+      if (d.costly.length) {
+        const e = explainDecision(m.logical, d.you.steps, d.costly[0]!.index);
+        expect(html).toContain(`Show step ${e.index} on the route`);
+        expect(html).toContain(`<dt>Maximum achievable before</dt><dd>${e.achievableBefore}</dd>`);
         expect(html).toContain(e.achievableAfter === null ? '>pod lost</dd>' : `<dd class="bad">${e.achievableAfter}</dd>`);
         if (e.best) expect(html).toContain(`keeps <b>${e.bestAfter}</b> achievable`);
       }
       if (!d.costly.length) expect(html).toContain('No decision lowered what you could achieve');
-      // The DP table is on the screen, no extra click; no giant step table anywhere.
+      // Routes: the split is named with its real step; the optimal route is labelled as the DP's, and not the only one.
+      if (d.divergedAt !== null) expect(html).toContain(`Where the routes split: step ${d.divergedAt}`);
+      expect(html).toContain('Optimal Route (DP)');
+      expect(html).toContain('More than one optimal route can exist');
+      expect(html).not.toMatch(/Best route/);
+      // The DP section: the live table, the state in words (not a bit dump), and why the route is optimal.
       expect(html).toContain('class="dpsim compact');
-      expect(html).not.toContain('<table');
-      expect(html).toContain('Why the best route is optimal');
+      expect(html).toContain('Why the Optimal Route (DP) is optimal');
       expect(html).toContain('Several routes can tie');
+      expect(html).not.toContain('<table');
     }
+  });
+
+  it('opens on the outcome with five sections as tabs; only the open one is shown', () => {
+    const html = renderToStaticMarkup(<DPAnalysis session={play(maps[1]!)} onBack={noop} onRestart={noop} onNewGame={noop} onMainMenu={noop} />);
+    expect((html.match(/role="tab"/g) ?? []).length).toBe(5);
+    expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>.*?Outcome/);
+    expect((html.match(/role="tabpanel"/g) ?? []).length).toBe(1);
+    // A real circular-arrow restart, with a label people can read.
+    expect(html).toContain('Retry this map');
   });
 
   it('the optimal route itself earns three stars and no costly decisions', () => {
     const m = maps[0]!;
     const s = play(m, m.solution.actions);
-    const html = renderToStaticMarkup(<Debrief session={s} onBack={noop} onRestart={noop} onNewGame={noop} onMainMenu={noop} />);
+    const html = renderAll(s);
     expect(html).toContain('aria-label="3 of 3 stars"');
-    expect(html).toContain('You matched the best possible result');
+    expect(html).toContain('You matched the optimal result');
     expect(html).not.toContain('Show step');
     expect(html).toContain('No decision lowered what you could achieve');
+    expect(html).toContain('Your route matched the Optimal Route (DP) move for move.');
   });
 });
