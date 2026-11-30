@@ -155,10 +155,12 @@ export function Icon({ name, className }: { name: IconName; className?: string }
 export function Helmet({ suit, saved, className }: { suit: Suit; saved: boolean; className?: string }) {
   return (
     <svg className={`helmet ${saved ? 'saved' : 'aboard'} ${className ?? ''}`} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3.5 23c.6-3.6 3.6-5.8 8.5-5.8s7.9 2.2 8.5 5.8z" fill={saved ? suit.shade : '#5a5560'} />
-      <circle cx="12" cy="10.5" r="8.2" fill={saved ? suit.body : '#6d6971'} stroke="#2b2830" strokeWidth="1.4" />
-      <rect x="6.4" y="7.6" width="11.2" height="5.6" rx="2.8" fill={saved ? suit.visorDark : '#3a3740'} />
-      <rect x="7.6" y="8.4" width="4.6" height="1.6" rx="0.8" fill={saved ? suit.visorLight : '#4b4752'} />
+      <path d="M2.5 23.5 4 18.6h16l1.5 4.9z" fill={saved ? suit.body : '#5a5560'} stroke="#2b2830" strokeWidth="1.2" strokeLinejoin="round" />
+      <rect x="7" y="15.6" width="10" height="3" rx="1.4" fill={saved ? '#c5cad0' : '#77737d'} stroke="#2b2830" strokeWidth="1" />
+      <path d="M3.6 16.2V8.4C3.6 4.5 7.2 2.2 12 2.2s8.4 2.3 8.4 6.2v7.8z" fill={saved ? '#f1eee8' : '#6d6971'} stroke="#2b2830" strokeWidth="1.3" strokeLinejoin="round" />
+      <rect x="10.9" y="2.4" width="2.2" height="4.4" fill={saved ? suit.body : '#5a5560'} />
+      <path d="M6.2 6.6h11.6l-1.3 6.6L12 15.4l-4.5-2.2z" fill={saved ? suit.visorDark : '#3a3740'} stroke="#2b2830" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M6.4 6.8h11.2l-.35 1.8H6.75z" fill={saved ? suit.visorLight : '#4b4752'} />
     </svg>
   );
 }

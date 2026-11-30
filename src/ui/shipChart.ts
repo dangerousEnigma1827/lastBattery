@@ -162,14 +162,16 @@ export function drawRoomLabels(ctx: Ctx, m: GeneratedMap, f: ChartFrame): void {
 /** A crew helmet badge (same design as the HUD's), centred at x, y. */
 export function drawHelmet(ctx: Ctx, x: number, y: number, r: number, suit: Suit, ring?: string): void {
   if (ring) { ctx.fillStyle = ring; ctx.beginPath(); ctx.arc(x, y, r * 1.28, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = suit.shade;
-  ctx.beginPath(); ctx.ellipse(x, y + r * 0.95, r * 0.95, r * 0.5, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = suit.body; ctx.strokeStyle = '#2b2830'; ctx.lineWidth = Math.max(1, r * 0.16);
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // The crew helmet: chamfered shell with a division stripe and a shield faceplate (same as the character).
+  ctx.strokeStyle = '#2b2830'; ctx.lineWidth = Math.max(1, r * 0.16); ctx.lineJoin = 'round';
+  ctx.fillStyle = suit.body;
+  ctx.beginPath(); ctx.roundRect(x - r * 0.95, y + r * 0.62, r * 1.9, r * 0.5, r * 0.2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f1eee8';
+  ctx.beginPath(); ctx.roundRect(x - r * 0.9, y - r * 0.95, r * 1.8, r * 1.65, [r * 0.85, r * 0.85, r * 0.3, r * 0.3]); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = suit.body; ctx.fillRect(x - r * 0.14, y - r * 0.92, r * 0.28, r * 0.5);
   ctx.fillStyle = suit.visorDark;
-  ctx.beginPath(); ctx.roundRect(x - r * 0.68, y - r * 0.32, r * 1.36, r * 0.68, r * 0.34); ctx.fill();
-  ctx.fillStyle = suit.visorLight;
-  ctx.beginPath(); ctx.roundRect(x - r * 0.52, y - r * 0.22, r * 0.56, r * 0.2, r * 0.1); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - r * 0.66, y - r * 0.42); ctx.lineTo(x + r * 0.66, y - r * 0.42); ctx.lineTo(x + r * 0.5, y + r * 0.22); ctx.lineTo(x, y + r * 0.48); ctx.lineTo(x - r * 0.5, y + r * 0.22); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = suit.visorLight; ctx.fillRect(x - r * 0.62, y - r * 0.4, r * 1.24, r * 0.16);
 }
 
 /** A small rounded number chip (room entries). */
