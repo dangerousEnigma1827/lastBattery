@@ -6,6 +6,7 @@ import { CELL } from '../../gen/geometry';
 import type { Floater } from '../greybox';
 import { ASTRONAUT_HALF_W, drawAstronaut, drawCharacterShadow } from './astronaut';
 import { paintFloor } from './floor';
+import { drawAmbientFloor, drawAmbientOver, drawSpaceDepth } from './ambient';
 import { CHAR_H, CREW_SUITS, CORRIDOR_THEME, DISPLAY_FONT, PLAYER_SUIT, SPACE, WALL_H, hash2, themeFor, type RoomTheme } from './palette';
 import { drawPropAnimated, drawPropStatic, frameOf, propHeight, type PropFrame } from './props';
 import { doorGeom, drawDecor, drawDoor, paintRun, runSize, wallRuns, type DoorGeom, type WallDecor, type WallRun } from './walls';
@@ -105,6 +106,9 @@ export class IllustratedRenderer {
 
     this.drawSpace(ctx, o);
     this.drawFloor(ctx, c, o, s);
+    const { geometry: geo, logical: lmap } = sess.map;
+    const seedNum = Number(sess.map.seed % 100_000n);
+    drawAmbientFloor(ctx, geo, lmap, s, o.time, o.view, seedNum);
     this.drawPuffs(ctx, s);
 
     const items: Drawable[] = [];
@@ -205,6 +209,7 @@ export class IllustratedRenderer {
     }
 
     for (const ov of overlays) ov(ctx);
+    drawAmbientOver(ctx, geo, lmap, s, o.time, o.view, seedNum);
     this.drawMotes(ctx, o, s);
     this.drawPrompt(ctx, s, k, o.time);
     for (const f of o.floaters) {
@@ -301,6 +306,7 @@ export class IllustratedRenderer {
     g.addColorStop(1, SPACE.bottom);
     ctx.fillStyle = g;
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    drawSpaceDepth(ctx, o.view, o.time);
     const w = x1 - x0, h = y1 - y0;
     for (const st of this.stars) {
       // Gentle parallax: stars scroll at a fraction of the camera.
